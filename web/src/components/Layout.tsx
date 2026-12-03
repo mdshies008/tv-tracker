@@ -32,6 +32,7 @@ export default function Layout() {
 
       <footer className="container app-footer">
         <ApiStatus />
+        <p className="attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       </footer>
     </div>
   )

@@ -1,6 +1,6 @@
 import { API_URL } from './config'
 import { getToken } from './session'
-import type { User } from './types'
+import type { SearchResult, User } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -74,4 +74,21 @@ export async function getMe(signal?: AbortSignal): Promise<User> {
 
 export function logoutRequest(): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST' })
+}
+
+// Searches TV shows (never movies). Signed-in users only.
+export async function searchShows(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
+  const params = new URLSearchParams({ q: query, kind: 'tv' })
+  const { results } = await apiFetch<{ results: SearchResult[] }>(`/api/search?${params.toString()}`, { signal })
+  return results
+}
+
+// Like describeApiError, but with messages that make sense for a search.
+export function describeSearchError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 401) return 'Your session has expired. Sign out and sign in again on the Profile tab.'
+    if (err.status === 502) return 'The show database (TMDB) is not responding right now. Please try again in a moment.'
+    if (err.status === 400) return 'Search for 2 to 100 characters.'
+  }
+  return describeApiError(err)
 }

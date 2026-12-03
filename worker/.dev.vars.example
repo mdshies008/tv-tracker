@@ -1,0 +1,3 @@
+# Copy this file to `.dev.vars` (same folder) and fill in the real value.
+# `.dev.vars` is git-ignored; this example file is safe to commit.
+TMDB_TOKEN=eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiI1OTVkMTU2ODdhMWEzNTA4Njc3NDc1MjAwMmRjODA5NiIsIm5iZiI6MTc1OTYzMDM1MS44MDcwMDAyLCJzdWIiOiI2OGUxZDQwZjMxOWU4ZjEzNDk2MTczYzEiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lvbiI6MX0.Ma4S4NYGm-FRAHBKLG4Q7BlUCtzRt8b9MbDcxooMFAU

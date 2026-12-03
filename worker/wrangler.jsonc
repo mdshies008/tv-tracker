@@ -16,6 +16,11 @@
     "GOOGLE_CLIENT_ID": "477793912471-odss0hj76ls9l047d5bfjgvj6rd6qb0v.apps.googleusercontent.com",
   },
 
+  // Secrets are never written here. Locally they live in worker/.dev.vars (git-ignored);
+  // on Cloudflare they are set with `npx wrangler secret put <NAME>`.
+  // Listing a name here gives it a type in `wrangler types` and makes `wrangler dev` warn if it is missing.
+  "secrets": { "required": ["TMDB_TOKEN"] },
+
   "d1_databases": [
     {
       "binding": "DB",

@@ -2,6 +2,7 @@ import { corsHeaders, json, withCors, type Handler } from './http'
 import { googleLogin, logout, me } from './routes/auth'
 import { health } from './routes/health'
 import { plannedRoutes } from './routes/planned'
+import { search } from './routes/search'
 
 // Route table: "METHOD /path" -> handler.
 // plannedRoutes goes last, so never leave a route in both places (the planned stub would win).
@@ -10,6 +11,7 @@ const routes = new Map<string, Handler>([
   ['POST /api/auth/google', googleLogin],
   ['POST /api/auth/logout', logout],
   ['GET /api/me', me],
+  ['GET /api/search', search],
   ...Object.entries(plannedRoutes),
 ])
 

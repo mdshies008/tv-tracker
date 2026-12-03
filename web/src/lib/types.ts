@@ -24,6 +24,17 @@ export interface User {
   createdAt: string
 }
 
+// One search result from GET /api/search (same shape as the Worker's SearchResult).
+export interface SearchResult {
+  tmdbId: number
+  title: string
+  /** Only set when it differs from the title (for example a non-English original name). */
+  originalTitle: string | null
+  year: number | null
+  overview: string
+  posterUrl: string | null
+}
+
 export const KIND_INFO: Record<ShowKind, { title: string; description: string }> = {
   anime: { title: 'Anime', description: 'Animation made in Japan.' },
   tv: { title: 'TV Shows', description: 'Every series that is not anime.' },
