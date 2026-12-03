@@ -1,0 +1,44 @@
+import { corsHeaders, json, withCors, type Handler } from './http'
+import { googleLogin, logout, me } from './routes/auth'
+import { health } from './routes/health'
+import { plannedRoutes } from './routes/planned'
+
+// Route table: "METHOD /path" -> handler.
+// plannedRoutes goes last, so never leave a route in both places (the planned stub would win).
+const routes = new Map<string, Handler>([
+  ['GET /api/health', health],
+  ['POST /api/auth/google', googleLogin],
+  ['POST /api/auth/logout', logout],
+  ['GET /api/me', me],
+  ...Object.entries(plannedRoutes),
+])
+
+export default {
+  async fetch(request, env, ctx): Promise<Response> {
+    const cors = corsHeaders(request, env)
+
+    // Browser preflight check before a cross-site request.
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: cors })
+    }
+
+    const { pathname } = new URL(request.url)
+    const handler = routes.get(`${request.method} ${pathname}`)
+
+    try {
+      const response = handler
+        ? await handler(request, env, ctx)
+        : json({ error: 'not_found' }, { status: 404 })
+      return withCors(response, cors)
+    } catch (err) {
+      console.error(
+        JSON.stringify({
+          message: 'unhandled error',
+          path: pathname,
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      )
+      return withCors(json({ error: 'internal_error' }, { status: 500 }), cors)
+    }
+  },
+} satisfies ExportedHandler<Env>

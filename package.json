@@ -1,0 +1,15 @@
+{
+  "name": "tv-tracker",
+  "private": true,
+  "version": "0.1.0",
+  "description": "TV series tracker: web (GitHub Pages) + worker (Cloudflare Workers + D1)",
+  "scripts": {
+    "install:all": "npm --prefix web install && npm --prefix worker install",
+    "dev:web": "npm --prefix web run dev",
+    "dev:worker": "npm --prefix worker run dev",
+    "build:web": "npm --prefix web run build",
+    "build:worker": "npm --prefix worker run build",
+    "build": "npm run build:web && npm run build:worker",
+    "db:migrate:local": "npm --prefix worker run db:migrate:local"
+  }
+}

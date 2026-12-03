@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.wrangler/
+
+# local secrets and overrides (never commit)
+.dev.vars
+.env.local
+.env.*.local
+
+*.log
+.DS_Store
+.codegraphy/*
