@@ -60,6 +60,7 @@ interface TmdbTvDetails {
   status?: string
   number_of_episodes?: number
   episode_run_time?: number[]
+  last_episode_to_air?: { runtime?: number | null } | null
 }
 
 // TMDB's wording for a series' status -> ours (the `air_status` column).
@@ -71,6 +72,10 @@ const AIR_STATUSES = new Map<string, AirStatus>([
   ['In Production', 'upcoming'],
   ['Pilot', 'upcoming'],
 ])
+
+function isMinutes(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0
+}
 
 function posterUrl(path: string | null | undefined): string | null {
   return path ? `${POSTER_BASE}${path}` : null
@@ -157,7 +162,9 @@ export async function getTvDetails(env: Env, tmdbId: string): Promise<ShowDetail
     originCountries: body.origin_country ?? [],
   })
   const totalEpisodes = body.number_of_episodes
-  const runtime = (body.episode_run_time ?? []).find((minutes) => Number.isInteger(minutes) && minutes > 0)
+    // TMDB leaves episode_run_time empty for many newer shows. Then the length of the latest episode is the best guess.
+  const lastEpisodeRuntime = body.last_episode_to_air?.runtime
+  const runtime = (body.episode_run_time ?? []).find(isMinutes) ?? (isMinutes(lastEpisodeRuntime) ? lastEpisodeRuntime : null)
 
   return {
     kind,
