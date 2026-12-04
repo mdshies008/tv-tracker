@@ -1,11 +1,51 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import Avatar from '../components/Avatar'
 import GoogleSignInButton from '../components/GoogleSignInButton'
 import PageHeader from '../components/PageHeader'
+import { getLibraryCounts } from '../lib/api'
+import type { ShowKind } from '../lib/types'
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+}
+
+type CountsState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; counts: Record<ShowKind, number> }
+
+// The two numbers on your profile: how many series you have in each library.
+function LibraryCounts() {
+  const [state, setState] = useState<CountsState>({ status: 'loading' })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getLibraryCounts(controller.signal)
+      .then((counts) => {
+        if (!controller.signal.aborted) setState({ status: 'ready', counts })
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setState({ status: 'error' })
+      })
+    return () => controller.abort()
+  }, [])
+
+  // While loading, or if the numbers can't be fetched, show a dash instead of a wrong number.
+  const show = (kind: ShowKind) => (state.status === 'ready' ? String(state.counts[kind]) : '—')
+
+  return (
+    <section className="grid">
+      <div className="card stat">
+        <span className="stat-value">{show('anime')}</span>
+        <span className="muted">Anime in library</span>
+      </div>
+      <div className="card stat">
+        <span className="stat-value">{show('tv')}</span>
+        <span className="muted">TV shows in library</span>
+      </div>
+    </section>
+  )
 }
 
 export default function ProfilePage() {
@@ -76,16 +116,7 @@ export default function ProfilePage() {
             </dl>
           </section>
 
-          <section className="grid">
-            <div className="card stat">
-              <span className="stat-value">0</span>
-              <span className="muted">Anime in library</span>
-            </div>
-            <div className="card stat">
-              <span className="stat-value">0</span>
-              <span className="muted">TV shows in library</span>
-            </div>
-          </section>
+          <LibraryCounts />
         </>
       )
       break

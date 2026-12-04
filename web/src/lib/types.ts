@@ -33,6 +33,33 @@ export interface SearchResult {
   year: number | null
   overview: string
   posterUrl: string | null
+  /** True when the signed-in user already has it in their library. */
+  inLibrary: boolean
+}
+
+export type AirStatus = 'upcoming' | 'airing' | 'finished' | 'cancelled'
+
+export const AIR_STATUS_LABELS: Record<AirStatus, string> = {
+  upcoming: 'Upcoming',
+  airing: 'Airing',
+  finished: 'Ended',
+  cancelled: 'Cancelled',
+}
+
+// One series in the signed-in user's library, from GET /api/library.
+export interface LibraryEntry {
+  /** Our own id for the series (not a TMDB id). */
+  showId: number
+  kind: ShowKind
+  title: string
+  originalTitle: string | null
+  year: number | null
+  posterUrl: string | null
+  airStatus: AirStatus | null
+  totalEpisodes: number | null
+  status: WatchStatus
+  /** ISO 8601 timestamp (UTC). */
+  addedAt: string
 }
 
 export const KIND_INFO: Record<ShowKind, { title: string; description: string }> = {

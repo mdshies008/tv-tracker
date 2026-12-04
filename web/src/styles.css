@@ -456,3 +456,33 @@ select:disabled {
 .search-note {
   margin-top: 16px;
 }
+
+
+/* ---------- library ---------- */
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.result-actions .error-text {
+  margin: 0;
+}
+
+.btn-small {
+  margin-top: 0;
+  padding: 4px 12px;
+  font-size: 0.9rem;
+}
+
+.badge-ok {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.library-list {
+  margin-top: 0;
+}

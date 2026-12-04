@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import PageHeader from '../components/PageHeader'
-import { describeSearchError, searchShows } from '../lib/api'
+import SignInNotice from '../components/SignInNotice'
+import { addToLibrary, describeLibraryError, describeSearchError, searchShows } from '../lib/api'
 import type { SearchResult } from '../lib/types'
 
 const MIN_QUERY_LENGTH = 2
@@ -21,8 +21,23 @@ type SearchState =
   | { status: 'done'; query: string; results: SearchResult[] }
   | { status: 'error'; message: string }
 
-function ResultItem({ result }: { result: SearchResult }) {
+function ResultItem({ result, onAdded }: { result: SearchResult; onAdded: (tmdbId: number) => void }) {
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const meta = [result.year, result.originalTitle].filter((part) => part !== null).join(' · ')
+
+  async function add() {
+    setAdding(true)
+    setError(null)
+    try {
+      await addToLibrary(result.tmdbId)
+      onAdded(result.tmdbId)
+    } catch (err: unknown) {
+      setError(describeLibraryError(err))
+    } finally {
+      setAdding(false)
+    }
+  }
 
   return (
     <li className="result">
@@ -37,6 +52,16 @@ function ResultItem({ result }: { result: SearchResult }) {
         <h3 className="result-title">{result.title}</h3>
         {meta && <p className="result-meta">{meta}</p>}
         <p className="result-overview">{result.overview || 'No description available.'}</p>
+        <div className="result-actions">
+          {result.inLibrary ? (
+            <span className="badge badge-ok">In your library</span>
+          ) : (
+            <button type="button" className="btn btn-small" disabled={adding} onClick={() => void add()}>
+              {adding ? 'Adding…' : 'Add to library'}
+            </button>
+          )}
+          {error && <p className="error-text">{error}</p>}
+        </div>
       </div>
     </li>
   )
@@ -70,6 +95,20 @@ function SearchBox() {
       })
   }
 
+  // After a successful add: flip that result to "In your library" without searching again.
+  function markAdded(tmdbId: number) {
+    setSearch((current) =>
+      current.status === 'done'
+        ? {
+            ...current,
+            results: current.results.map((result) =>
+              result.tmdbId === tmdbId ? { ...result, inLibrary: true } : result,
+            ),
+          }
+        : current,
+    )
+  }
+
   return (
     <>
       <form className="form-row" role="search" onSubmit={onSubmit}>
@@ -100,7 +139,7 @@ function SearchBox() {
           ) : (
             <ul className="result-list">
               {search.results.map((result) => (
-                <ResultItem key={result.tmdbId} result={result} />
+                <ResultItem key={result.tmdbId} result={result} onAdded={markAdded} />
               ))}
             </ul>
           ))}
@@ -112,28 +151,17 @@ function SearchBox() {
 export default function SearchImportPage() {
   const { state } = useAuth()
 
-  let searchContent: ReactNode
-  if (state.status === 'signed-in') {
-    searchContent = <SearchBox />
-  } else if (state.status === 'loading') {
-    searchContent = <p className="muted">Checking your sign-in…</p>
-  } else if (state.status === 'error') {
-    searchContent = <p className="muted">Couldn't check your sign-in. Open the Profile tab to try again.</p>
-  } else {
-    searchContent = (
-      <p className="muted">
-        <Link to="/profile">Sign in</Link> to search for series and add them to your library.
-      </p>
-    )
-  }
-
   return (
     <>
       <PageHeader title="Search & Import" subtitle="Find a series to add, or bring in a list from another site." />
 
       <section className="card">
         <h2>Search</h2>
-        {searchContent}
+        {state.status === 'signed-in' ? (
+          <SearchBox />
+        ) : (
+          <SignInNotice action="search for series and add them to your library" />
+        )}
       </section>
 
       <section className="card">

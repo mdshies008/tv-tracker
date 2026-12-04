@@ -1,6 +1,7 @@
 import { corsHeaders, json, withCors, type Handler } from './http'
 import { googleLogin, logout, me } from './routes/auth'
 import { health } from './routes/health'
+import { addToLibrary, libraryCounts, listLibrary, removeFromLibrary, updateLibraryEntry } from './routes/library'
 import { plannedRoutes } from './routes/planned'
 import { search } from './routes/search'
 
@@ -12,6 +13,11 @@ const routes = new Map<string, Handler>([
   ['POST /api/auth/logout', logout],
   ['GET /api/me', me],
   ['GET /api/search', search],
+  ['GET /api/library', listLibrary],
+  ['GET /api/library/counts', libraryCounts],
+  ['POST /api/library', addToLibrary],
+  ['PATCH /api/library', updateLibraryEntry],
+  ['DELETE /api/library', removeFromLibrary],
   ...Object.entries(plannedRoutes),
 ])
 

@@ -1,15 +1,31 @@
 import { API_URL } from './config'
 import { getToken } from './session'
-import type { SearchResult, User } from './types'
+import type { LibraryEntry, SearchResult, ShowKind, User, WatchStatus } from './types'
 
 export class ApiError extends Error {
   status: number
+  /** The Worker's short error code (like "wrong_kind"), when it sent one. */
+  code: string | null
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code: string | null = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.code = code
   }
+}
+
+// The Worker explains its errors as { "error": "some_code" }. Reads that code, if there is one.
+async function readErrorCode(res: Response): Promise<string | null> {
+  try {
+    const body: unknown = await res.json()
+    if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') {
+      return body.error
+    }
+  } catch {
+    // not JSON
+  }
+  return null
 }
 
 // Calls the Worker. Adds the session token automatically when you are signed in.
@@ -26,7 +42,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
   const res = await fetch(`${API_URL}${path}`, { ...init, headers })
   if (!res.ok) {
-    throw new ApiError(res.status, `API error ${res.status} on ${path}`)
+    throw new ApiError(res.status, `API error ${res.status} on ${path}`, await readErrorCode(res))
   }
   return (await res.json()) as T
 }
@@ -89,6 +105,50 @@ export function describeSearchError(err: unknown): string {
     if (err.status === 401) return 'Your session has expired. Sign out and sign in again on the Profile tab.'
     if (err.status === 502) return 'The show database (TMDB) is not responding right now. Please try again in a moment.'
     if (err.status === 400) return 'Search for 2 to 100 characters.'
+  }
+  return describeApiError(err)
+}
+
+// The signed-in user's library for one half of the database.
+export async function getLibrary(kind: ShowKind, signal?: AbortSignal): Promise<LibraryEntry[]> {
+  const { entries } = await apiFetch<{ entries: LibraryEntry[] }>(`/api/library?kind=${kind}`, { signal })
+  return entries
+}
+
+export function getLibraryCounts(signal?: AbortSignal): Promise<Record<ShowKind, number>> {
+  return apiFetch<Record<ShowKind, number>>('/api/library/counts', { signal })
+}
+
+// Adds a TMDB series to the library as "plan to watch".
+export function addToLibrary(tmdbId: number): Promise<{ entry: LibraryEntry; created: boolean }> {
+  return apiFetch<{ entry: LibraryEntry; created: boolean }>('/api/library', {
+    method: 'POST',
+    body: JSON.stringify({ provider: 'tmdb_tv', externalId: String(tmdbId) }),
+  })
+}
+
+export async function setEntryStatus(showId: number, status: WatchStatus): Promise<LibraryEntry> {
+  const { entry } = await apiFetch<{ entry: LibraryEntry }>('/api/library', {
+    method: 'PATCH',
+    body: JSON.stringify({ showId, status }),
+  })
+  return entry
+}
+
+export async function removeFromLibrary(showId: number): Promise<void> {
+  await apiFetch<{ ok: boolean }>(`/api/library?showId=${showId}`, { method: 'DELETE' })
+}
+
+// Like describeApiError, but with messages that make sense for the library.
+export function describeLibraryError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 401) return 'Your session has expired. Sign out and sign in again on the Profile tab.'
+    if (err.code === 'wrong_kind') {
+      return 'This is Japanese animation, which belongs in the Anime library. That library is not open yet.'
+    }
+    if (err.code === 'show_not_found') return 'TMDB no longer has this series.'
+    if (err.code === 'not_in_library') return 'That series is not in your library any more. Reload the page.'
+    if (err.status === 502) return 'The show database (TMDB) is not responding right now. Please try again in a moment.'
   }
   return describeApiError(err)
 }

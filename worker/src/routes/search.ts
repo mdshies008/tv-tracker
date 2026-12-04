@@ -1,12 +1,14 @@
 import { getSessionUser } from '../auth/session'
 import { json } from '../http'
-import { searchTv, UpstreamError } from '../tmdb'
+import { findOwnedExternalIds } from '../library'
+import { searchTv, TMDB_TV_PROVIDER, UpstreamError } from '../tmdb'
 
 const MIN_QUERY_LENGTH = 2
 const MAX_QUERY_LENGTH = 100
 
 // GET /api/search?q=breaking+bad&kind=tv    header: Authorization: Bearer <token>
 // Signed-in users only, so strangers can't burn through our TMDB quota.
+// Each result says whether the signed-in user already has it in their library.
 export async function search(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(request, env)
   if (!user) return json({ error: 'unauthorized' }, { status: 401 })
@@ -26,7 +28,14 @@ export async function search(request: Request, env: Env): Promise<Response> {
   }
 
   try {
-    const results = await searchTv(env, query)
+    const found = await searchTv(env, query)
+    const owned = await findOwnedExternalIds(
+      env,
+      user.id,
+      TMDB_TV_PROVIDER,
+      found.map((result) => String(result.tmdbId)),
+    )
+    const results = found.map((result) => ({ ...result, inLibrary: owned.has(String(result.tmdbId)) }))
     return json({ results })
   } catch (err) {
     if (err instanceof UpstreamError) {
