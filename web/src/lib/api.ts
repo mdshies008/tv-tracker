@@ -1,6 +1,6 @@
 import { API_URL } from './config'
 import { getToken } from './session'
-import type { LibraryEntry, SearchResult, ShowKind, User, WatchStatus } from './types'
+import type { EntryPatch, LibraryEntry, SearchResult, ShowKind, User } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -127,10 +127,11 @@ export function addToLibrary(tmdbId: number): Promise<{ entry: LibraryEntry; cre
   })
 }
 
-export async function setEntryStatus(showId: number, status: WatchStatus): Promise<LibraryEntry> {
+// Changes the fields in `patch` on one of your entries. Returns the saved entry.
+export async function updateEntry(showId: number, patch: EntryPatch): Promise<LibraryEntry> {
   const { entry } = await apiFetch<{ entry: LibraryEntry }>('/api/library', {
     method: 'PATCH',
-    body: JSON.stringify({ showId, status }),
+    body: JSON.stringify({ showId, ...patch }),
   })
   return entry
 }
@@ -148,6 +149,9 @@ export function describeLibraryError(err: unknown): string {
     }
     if (err.code === 'show_not_found') return 'TMDB no longer has this series.'
     if (err.code === 'not_in_library') return 'That series is not in your library any more. Reload the page.'
+    if (err.code === 'dates_out_of_order') return 'The finish date cannot be before the start date.'
+    if (err.code === 'invalid_episodes') return 'Episodes watched must be a whole number, 0 or more.'
+    if (err.code?.startsWith('invalid_')) return 'That value is not allowed.'
     if (err.status === 502) return 'The show database (TMDB) is not responding right now. Please try again in a moment.'
   }
   return describeApiError(err)

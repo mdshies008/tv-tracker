@@ -25,8 +25,25 @@ export interface LibraryEntry {
   airStatus: AirStatus | null
   totalEpisodes: number | null
   status: WatchStatus
+  episodesWatched: number
+  /** 1 to 10, or null when not rated. */
+  score: number | null
+  /** 'YYYY-MM-DD' */
+  startedAt: string | null
+  /** 'YYYY-MM-DD'. The yearly stats will count by this. */
+  finishedAt: string | null
   /** ISO 8601 timestamp (UTC). */
   addedAt: string
+}
+
+// The things a user may change on one of their entries. A missing key means "leave it alone";
+// null (for score and the dates) means "clear it".
+export interface EntryPatch {
+  status?: WatchStatus
+  episodesWatched?: number
+  score?: number | null
+  startedAt?: string | null
+  finishedAt?: string | null
 }
 
 interface EntryRow {
@@ -39,12 +56,17 @@ interface EntryRow {
   air_status: AirStatus | null
   total_episodes: number | null
   status: WatchStatus
+  episodes_watched: number
+  score: number | null
+  started_at: string | null
+  finished_at: string | null
   added_at: string
 }
 
 const ENTRY_SELECT = `
   SELECT s.id AS show_id, s.kind, s.title, s.original_title, s.poster_url, s.first_air_date,
-         s.air_status, s.total_episodes, l.status, l.created_at AS added_at
+         s.air_status, s.total_episodes, l.status, l.episodes_watched, l.score, l.started_at, l.finished_at,
+         l.created_at AS added_at
   FROM library_entries l
   JOIN shows s ON s.id = l.show_id`
 
@@ -59,6 +81,10 @@ function toEntry(row: EntryRow): LibraryEntry {
     airStatus: row.air_status,
     totalEpisodes: row.total_episodes,
     status: row.status,
+    episodesWatched: row.episodes_watched,
+    score: row.score,
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
     // SQLite stores 'YYYY-MM-DD HH:MM:SS' in UTC; turn it into a proper ISO timestamp.
     addedAt: `${row.added_at.replace(' ', 'T')}Z`,
   }
@@ -158,14 +184,51 @@ export async function addEntry(env: Env, userId: string, showId: number): Promis
   return result.meta.changes > 0
 }
 
-/** Changes the watch status. Returns false if the user has no such entry. */
-export async function setStatus(env: Env, userId: string, showId: number, status: WatchStatus): Promise<boolean> {
-  const result = await env.DB.prepare(
-    `UPDATE library_entries SET status = ?, updated_at = datetime('now') WHERE user_id = ? AND show_id = ?`,
+export type UpdateResult = 'updated' | 'not_found' | 'dates_out_of_order'
+
+/** Changes the fields in `patch` on the user's own entry. Everything else stays as it was. */
+export async function updateEntry(env: Env, userId: string, showId: number, patch: EntryPatch): Promise<UpdateResult> {
+  const current = await env.DB.prepare(
+    'SELECT started_at, finished_at FROM library_entries WHERE user_id = ? AND show_id = ?',
   )
-    .bind(status, userId, showId)
+    .bind(userId, showId)
+    .first<{ started_at: string | null; finished_at: string | null }>()
+  if (!current) return 'not_found'
+
+  // A series can't be finished before it was started. ('YYYY-MM-DD' sorts correctly as plain text.)
+  const startedAt = patch.startedAt !== undefined ? patch.startedAt : current.started_at
+  const finishedAt = patch.finishedAt !== undefined ? patch.finishedAt : current.finished_at
+  if (startedAt !== null && finishedAt !== null && finishedAt < startedAt) return 'dates_out_of_order'
+
+  // Column names come from this fixed list, never from the request.
+  const sets: string[] = []
+  const values: (string | number | null)[] = []
+  if (patch.status !== undefined) {
+    sets.push('status = ?')
+    values.push(patch.status)
+  }
+  if (patch.episodesWatched !== undefined) {
+    sets.push('episodes_watched = ?')
+    values.push(patch.episodesWatched)
+  }
+  if (patch.score !== undefined) {
+    sets.push('score = ?')
+    values.push(patch.score)
+  }
+  if (patch.startedAt !== undefined) {
+    sets.push('started_at = ?')
+    values.push(patch.startedAt)
+  }
+  if (patch.finishedAt !== undefined) {
+    sets.push('finished_at = ?')
+    values.push(patch.finishedAt)
+  }
+  sets.push("updated_at = datetime('now')")
+
+  await env.DB.prepare(`UPDATE library_entries SET ${sets.join(', ')} WHERE user_id = ? AND show_id = ?`)
+    .bind(...values, userId, showId)
     .run()
-  return result.meta.changes > 0
+  return 'updated'
 }
 
 /** Takes a series out of the user's library. The shared catalogue keeps it for everyone else. */

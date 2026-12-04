@@ -9,7 +9,8 @@ import {
   isWatchStatus,
   listEntries,
   removeEntry,
-  setStatus,
+  updateEntry,
+  type EntryPatch,
 } from '../library'
 import { getTvDetails, TMDB_TV_PROVIDER, UpstreamError } from '../tmdb'
 
@@ -43,6 +44,53 @@ function parseShowId(value: unknown): number | null {
   if (!/^[1-9]\d{0,14}$/.test(text)) return null
   const id = Number(text)
   return Number.isSafeInteger(id) ? id : null
+}
+
+// 'YYYY-MM-DD' that is a real calendar date (no 2026-02-30), in a sensible range.
+function isValidDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const year = Number(value.slice(0, 4))
+  if (year < 1900 || year > 2100) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
+const MAX_EPISODES_WATCHED = 100000
+
+// Reads the fields a user may change. Returns the patch, or the 400 answer to send back.
+function parseEntryPatch(body: Record<string, unknown>): EntryPatch | Response {
+  const patch: EntryPatch = {}
+
+  if (Object.hasOwn(body, 'status')) {
+    if (!isWatchStatus(body.status)) return badRequest('invalid_status', 'That is not a watch status.')
+    patch.status = body.status
+  }
+  if (Object.hasOwn(body, 'episodesWatched')) {
+    const value = body.episodesWatched
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > MAX_EPISODES_WATCHED) {
+      return badRequest('invalid_episodes', 'Episodes watched must be a whole number, 0 or more.')
+    }
+    patch.episodesWatched = value
+  }
+  if (Object.hasOwn(body, 'score')) {
+    const value = body.score
+    if (value !== null && (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 10)) {
+      return badRequest('invalid_score', 'The score must be a whole number from 1 to 10, or null.')
+    }
+    patch.score = value
+  }
+  for (const key of ['startedAt', 'finishedAt'] as const) {
+    if (Object.hasOwn(body, key)) {
+      const value = body[key]
+      if (value !== null && !isValidDate(value)) {
+        return badRequest('invalid_date', `${key} must be a date like 2026-12-04, or null.`)
+      }
+      patch[key] = value
+    }
+  }
+
+  if (Object.keys(patch).length === 0) return badRequest('nothing_to_update', 'There is nothing to change.')
+  return patch
 }
 
 function upstreamError(err: UpstreamError): Response {
@@ -116,8 +164,10 @@ export async function libraryCounts(request: Request, env: Env): Promise<Respons
   return json(await countEntries(env, user.id))
 }
 
-// PATCH /api/library    body: { "showId": 12, "status": "watching" }
-// Only the status can be changed here, and only on the signed-in user's own entry.
+// PATCH /api/library    body: { "showId": 12, "status": "watching", "episodesWatched": 3, "score": 8,
+//                                "startedAt": "2026-12-04", "finishedAt": null }
+// Send showId plus any of the other fields. Fields you leave out stay as they are; null clears score or a date.
+// Only the signed-in user's own entry can be changed.
 export async function updateLibraryEntry(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(request, env)
   if (!user) return unauthorized()
@@ -126,11 +176,18 @@ export async function updateLibraryEntry(request: Request, env: Env): Promise<Re
   if (!body) return badRequest('invalid_body', 'Send a JSON object.')
   const showId = parseShowId(body.showId)
   if (showId === null) return badRequest('invalid_show_id', 'showId must be a positive whole number.')
-  if (!isWatchStatus(body.status)) return badRequest('invalid_status', 'That is not a watch status.')
 
-  if (!(await setStatus(env, user.id, showId, body.status))) {
+  const patch = parseEntryPatch(body)
+  if (patch instanceof Response) return patch
+
+  const result = await updateEntry(env, user.id, showId, patch)
+  if (result === 'not_found') {
     return json({ error: 'not_in_library', message: 'That series is not in your library.' }, { status: 404 })
   }
+  if (result === 'dates_out_of_order') {
+    return badRequest('dates_out_of_order', 'The finish date cannot be before the start date.')
+  }
+
   const entry = await getEntry(env, user.id, showId)
   if (!entry) throw new Error('library entry is missing right after it was updated')
   return json({ entry })

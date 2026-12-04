@@ -58,8 +58,25 @@ export interface LibraryEntry {
   airStatus: AirStatus | null
   totalEpisodes: number | null
   status: WatchStatus
+  episodesWatched: number
+  /** 1 to 10, or null when not rated. */
+  score: number | null
+  /** 'YYYY-MM-DD' */
+  startedAt: string | null
+  /** 'YYYY-MM-DD'. The yearly stats will count by this. */
+  finishedAt: string | null
   /** ISO 8601 timestamp (UTC). */
   addedAt: string
+}
+
+// The things you can change on a library entry. A missing key means "leave it alone";
+// null (for score and the dates) means "clear it".
+export interface EntryPatch {
+  status?: WatchStatus
+  episodesWatched?: number
+  score?: number | null
+  startedAt?: string | null
+  finishedAt?: string | null
 }
 
 export const KIND_INFO: Record<ShowKind, { title: string; description: string }> = {

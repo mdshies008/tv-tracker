@@ -486,3 +486,15 @@ select:disabled {
 .library-list {
   margin-top: 0;
 }
+
+
+.field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.input-small {
+  width: 4.5rem;
+  text-align: right;
+}

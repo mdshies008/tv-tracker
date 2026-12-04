@@ -1,15 +1,9 @@
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { describeLibraryError, getLibrary, removeFromLibrary, setEntryStatus } from '../lib/api'
-import {
-  AIR_STATUS_LABELS,
-  KIND_INFO,
-  WATCH_STATUSES,
-  type LibraryEntry,
-  type ShowKind,
-  type WatchStatus,
-} from '../lib/types'
+import { describeLibraryError, getLibrary } from '../lib/api'
+import { KIND_INFO, WATCH_STATUSES, type LibraryEntry, type ShowKind, type WatchStatus } from '../lib/types'
+import LibraryEntryRow from './LibraryEntryRow'
 import PageHeader from './PageHeader'
 import SignInNotice from './SignInNotice'
 
@@ -19,101 +13,6 @@ type LoadState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; entries: LibraryEntry[] }
-
-// "2008 · Ended · 62 episodes"
-function describeEntry(entry: LibraryEntry): string {
-  const parts: string[] = []
-  if (entry.year !== null) parts.push(String(entry.year))
-  if (entry.airStatus) parts.push(AIR_STATUS_LABELS[entry.airStatus])
-  if (entry.totalEpisodes) parts.push(`${entry.totalEpisodes} ${entry.totalEpisodes === 1 ? 'episode' : 'episodes'}`)
-  return parts.join(' · ')
-}
-
-interface EntryRowProps {
-  entry: LibraryEntry
-  onChanged: (entry: LibraryEntry) => void
-  onRemoved: (showId: number) => void
-}
-
-function EntryRow({ entry, onChanged, onRemoved }: EntryRowProps) {
-  const [busy, setBusy] = useState(false)
-  // The status you just picked, shown while it is being saved.
-  const [pending, setPending] = useState<WatchStatus | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const meta = describeEntry(entry)
-
-  async function changeStatus(event: ChangeEvent<HTMLSelectElement>) {
-    const next = WATCH_STATUSES.find((status) => status.value === event.target.value)
-    if (!next || next.value === entry.status) return
-
-    setBusy(true)
-    setPending(next.value)
-    setError(null)
-    try {
-      onChanged(await setEntryStatus(entry.showId, next.value))
-    } catch (err: unknown) {
-      setError(describeLibraryError(err))
-    } finally {
-      setPending(null)
-      setBusy(false)
-    }
-  }
-
-  async function remove() {
-    if (!window.confirm(`Remove “${entry.title}” from your library?`)) return
-
-    setBusy(true)
-    setError(null)
-    try {
-      await removeFromLibrary(entry.showId)
-      onRemoved(entry.showId)
-    } catch (err: unknown) {
-      setError(describeLibraryError(err))
-      setBusy(false)
-    }
-  }
-
-  return (
-    <li className="result">
-      {entry.posterUrl ? (
-        <img className="poster" src={entry.posterUrl} alt="" width={68} height={102} loading="lazy" />
-      ) : (
-        <div className="poster poster-empty" aria-hidden="true">
-          No poster
-        </div>
-      )}
-      <div className="result-body">
-        <h3 className="result-title">{entry.title}</h3>
-        {entry.originalTitle && <p className="result-meta">{entry.originalTitle}</p>}
-        {meta && <p className="result-meta">{meta}</p>}
-        <div className="result-actions">
-          <select
-            value={pending ?? entry.status}
-            disabled={busy}
-            onChange={(event) => void changeStatus(event)}
-            aria-label={`Status of ${entry.title}`}
-          >
-            {WATCH_STATUSES.map((status) => (
-              <option key={status.value} value={status.value}>
-                {status.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="btn btn-secondary btn-small"
-            disabled={busy}
-            onClick={() => void remove()}
-            aria-label={`Remove ${entry.title}`}
-          >
-            Remove
-          </button>
-          {error && <p className="error-text">{error}</p>}
-        </div>
-      </div>
-    </li>
-  )
-}
 
 function Library({ kind }: { kind: ShowKind }) {
   const [load, setLoad] = useState<LoadState>({ status: 'loading' })
@@ -214,7 +113,7 @@ function Library({ kind }: { kind: ShowKind }) {
         ) : (
           <ul className="result-list library-list">
             {visible.map((entry) => (
-              <EntryRow key={entry.showId} entry={entry} onChanged={replaceEntry} onRemoved={dropEntry} />
+              <LibraryEntryRow key={entry.showId} entry={entry} onChanged={replaceEntry} onRemoved={dropEntry} />
             ))}
           </ul>
         )}
