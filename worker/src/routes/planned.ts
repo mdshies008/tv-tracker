@@ -8,5 +8,4 @@ function notImplemented(step: string): Handler {
 
 export const plannedRoutes: Record<string, Handler> = {
   'POST /api/import': notImplemented('import'), // import a list from MyAnimeList etc.
-  'GET /api/stats': notImplemented('stats'), // all-time and yearly stats
 }

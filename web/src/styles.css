@@ -498,3 +498,75 @@ select:disabled {
   width: 4.5rem;
   text-align: right;
 }
+
+
+/* ---------- stats ---------- */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.stats-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* While new numbers load, the old ones stay on screen, dimmed, so nothing jumps. */
+.stats-body.is-stale {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+
+.stat-note {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* Bar charts: one colour, bars grow from a hairline on the left, the count sits at the tip of each bar. */
+.bar-chart {
+  --bar-value-room: 3.25rem;
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+
+.bar-chart th {
+  width: 1%;
+  padding: 3px 12px 3px 0;
+  text-align: left;
+  font-size: 0.85rem;
+  font-weight: 400;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.bar-chart td {
+  padding: 3px 0;
+  border-left: 1px solid var(--border);
+}
+
+.bar-area {
+  display: flex;
+  align-items: center;
+}
+
+.bar {
+  flex: none;
+  height: 14px;
+  min-width: 4px;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+
+.bar-value {
+  margin-left: 6px;
+  font-size: 0.85rem;
+}
+
+.bar-chart tr:hover .bar {
+  filter: brightness(1.15);
+}

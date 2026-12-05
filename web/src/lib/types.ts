@@ -79,6 +79,34 @@ export interface EntryPatch {
   finishedAt?: string | null
 }
 
+// Which half of the database the Stats tab looks at.
+export type StatsKind = ShowKind | 'all'
+
+// The numbers for the Stats tab, from GET /api/stats (same shape as the Worker's Stats).
+export interface Stats {
+  scope: { kind: StatsKind; year: number | null }
+  /** Years in which you finished something, newest first. */
+  years: number[]
+  totals: {
+    series: number
+    completed: number
+    episodes: number
+    minutes: number
+    /** Series with watched episodes but no known episode length (left out of `minutes`). */
+    unknownRuntime: number
+    rated: number
+    averageScore: number | null
+  }
+  /** How many series got each score; index 0 is score 1, index 9 is score 10. */
+  scores: number[]
+  /** Series finished per year (all time) or per month (one year). Months are '01' to '12'. */
+  finished: { by: 'year' | 'month'; rows: { key: string; count: number }[] }
+  /** Null when one year is chosen: a status has no date. */
+  statuses: Record<WatchStatus, number> | null
+  /** Completed series with no finish date, so they are in no year. */
+  completedWithoutDate: number
+}
+
 export const KIND_INFO: Record<ShowKind, { title: string; description: string }> = {
   anime: { title: 'Anime', description: 'Animation made in Japan.' },
   tv: { title: 'TV Shows', description: 'Every series that is not anime.' },

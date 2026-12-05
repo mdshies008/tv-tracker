@@ -4,6 +4,7 @@ import { health } from './routes/health'
 import { addToLibrary, libraryCounts, listLibrary, removeFromLibrary, updateLibraryEntry } from './routes/library'
 import { plannedRoutes } from './routes/planned'
 import { search } from './routes/search'
+import { stats } from './routes/stats'
 
 // Route table: "METHOD /path" -> handler.
 // plannedRoutes goes last, so never leave a route in both places (the planned stub would win).
@@ -18,6 +19,7 @@ const routes = new Map<string, Handler>([
   ['POST /api/library', addToLibrary],
   ['PATCH /api/library', updateLibraryEntry],
   ['DELETE /api/library', removeFromLibrary],
+  ['GET /api/stats', stats],
   ...Object.entries(plannedRoutes),
 ])
 
@@ -34,9 +36,7 @@ export default {
     const handler = routes.get(`${request.method} ${pathname}`)
 
     try {
-      const response = handler
-        ? await handler(request, env, ctx)
-        : json({ error: 'not_found' }, { status: 404 })
+      const response = handler ? await handler(request, env, ctx) : json({ error: 'not_found' }, { status: 404 })
       return withCors(response, cors)
     } catch (err) {
       console.error(

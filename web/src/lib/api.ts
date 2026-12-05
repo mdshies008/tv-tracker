@@ -1,6 +1,6 @@
 import { API_URL } from './config'
 import { getToken } from './session'
-import type { EntryPatch, LibraryEntry, SearchResult, ShowKind, User } from './types'
+import type { EntryPatch, LibraryEntry, SearchResult, ShowKind, Stats, StatsKind, User } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -97,6 +97,23 @@ export async function searchShows(query: string, signal?: AbortSignal): Promise<
   const params = new URLSearchParams({ q: query, kind: 'tv' })
   const { results } = await apiFetch<{ results: SearchResult[] }>(`/api/search?${params.toString()}`, { signal })
   return results
+}
+
+// Your numbers for the Stats tab. A year means "series completed with a finish date in that year"; null is all time.
+export function getStats(year: number | null, kind: StatsKind, signal?: AbortSignal): Promise<Stats> {
+  const params = new URLSearchParams()
+  if (year !== null) params.set('year', String(year))
+  if (kind !== 'all') params.set('kind', kind)
+  const query = params.toString()
+  return apiFetch<Stats>(`/api/stats${query ? `?${query}` : ''}`, { signal })
+}
+
+// Like describeApiError, but with messages that make sense for the stats.
+export function describeStatsError(err: unknown): string {
+  if (err instanceof ApiError && err.status === 401) {
+    return 'Your session has expired. Sign out and sign in again on the Profile tab.'
+  }
+  return describeApiError(err)
 }
 
 // Like describeApiError, but with messages that make sense for a search.
