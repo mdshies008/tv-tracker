@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <title>Privacy Policy – TV Tracker</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --text: #1b1f24;
+        --muted: #667085;
+        --border: #e2e5ea;
+        --accent: #5b5bf0;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1115;
+          --surface: #171a21;
+          --text: #e8eaee;
+          --muted: #9aa3b2;
+          --border: #272b35;
+          --accent: #8b8bff;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        line-height: 1.6;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 20px 20px 8px;
+      }
+      h1 {
+        font-size: 1.75rem;
+        line-height: 1.2;
+        margin: 12px 0 4px;
+      }
+      h2 {
+        font-size: 1.1rem;
+        margin: 24px 0 6px;
+      }
+      p,
+      ul {
+        margin: 0 0 12px;
+      }
+      ul {
+        padding-left: 1.25rem;
+      }
+      li {
+        margin-bottom: 6px;
+      }
+      a {
+        color: var(--accent);
+      }
+      .muted {
+        color: var(--muted);
+        margin-top: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p><a href="./">← Back to TV Tracker</a></p>
+      <div class="card">
+        <h1>Privacy Policy</h1>
+        <p class="muted">Last updated: 6 December 2026</p>
+
+        <p>
+          TV Tracker is a free hobby website where you can keep track of the TV series and anime you watch. It is run by
+          one person (<a href="https://github.com/mdshies008">mdshies008</a>), not by a company. This page explains what
+          the site stores about you and why.
+        </p>
+
+        <h2>What the site stores</h2>
+        <ul>
+          <li>
+            <strong>From Google, when you sign in:</strong> your Google account's unique ID, your name and a link to your
+            profile picture. The site does <strong>not</strong> store your email address, and it never asks for access to
+            anything else in your Google account (such as Gmail or Drive). Signing in is only used to prove who you are.
+          </li>
+          <li>
+            <strong>What you add yourself:</strong> your username (first made from your Google name, and you can change
+            it), your bio, and your library: the series you add, with the status, episodes watched, score and start and
+            finish dates you enter.
+          </li>
+          <li>
+            <strong>A sign-in token:</strong> a random code kept in your browser's local storage so you stay signed in
+            (for up to 30 days, or until you sign out). The site only keeps a one-way scrambled version of it, so the
+            database does not hold anything that could be used to sign in as you.
+          </li>
+          <li>
+            <strong>Technical logs:</strong> the hosting service the site runs on (Cloudflare) may keep standard request
+            logs, such as the time of a request, the address requested, your IP address and any error. The site itself
+            does not read or use them for anything except fixing problems.
+          </li>
+        </ul>
+
+        <h2>What the site does not do</h2>
+        <ul>
+          <li>It does not sell your data, show advertising or use analytics or tracking tools.</li>
+          <li>
+            It does not use its own cookies. Google's sign-in button is loaded from Google and may use cookies under
+            <a href="https://policies.google.com/privacy">Google's privacy policy</a>.
+          </li>
+        </ul>
+
+        <h2>Who can see your data</h2>
+        <p>
+          At the moment only you can see your profile and your library. If sharing features are added later, this page
+          will be updated to say so.
+        </p>
+        <p>Your data does pass through the services that run the site:</p>
+        <ul>
+          <li><strong>Google</strong> handles the sign-in.</li>
+          <li><strong>Cloudflare</strong> runs the site's server and stores its database.</li>
+          <li><strong>GitHub</strong> hosts the website's pages.</li>
+          <li>
+            <strong>TMDB</strong> (The Movie Database) supplies the information about series. When you search, the words
+            you type are sent to TMDB by the site's server, without your name or account.
+          </li>
+        </ul>
+
+        <h2>Keeping and deleting your data</h2>
+        <p>
+          Your data is kept for as long as your account exists. To have your account and everything in it deleted, open an
+          issue on the <a href="https://github.com/mdshies008/tv-tracker/issues">project's GitHub page</a> with your
+          username and a request for deletion. Please do not put anything private in the issue.
+        </p>
+
+        <h2>Changes</h2>
+        <p>If this policy changes, the new version will be posted here with a new date.</p>
+
+        <h2>Contact</h2>
+        <p>
+          Questions about this policy can be asked on the
+          <a href="https://github.com/mdshies008/tv-tracker/issues">project's GitHub page</a>. See also the
+          <a href="terms.html">Terms of Service</a>.
+        </p>
+      </div>
+    </main>
+  </body>
+</html>
