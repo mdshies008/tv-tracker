@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { describeApiError, getMe, loginWithGoogle, logoutRequest, ApiError } from '../lib/api'
+import { describeApiError, deleteAccountRequest, getMe, loginWithGoogle, logoutRequest, ApiError } from '../lib/api'
 import { clearToken, getToken, setToken } from '../lib/session'
+import type { User } from '../lib/types'
 import { AuthContext, type AuthContextValue, type AuthState } from './AuthContext'
-import type { User } from '../lib/types'   // add under the session import
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
   // If a token was saved, we have to ask the server whether it is still valid.
@@ -46,7 +46,23 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'signed-out' })
   }, [])
 
-    // add above `const retry = ...`
+  const deleteAccount = useCallback(async (confirmUsername: string) => {
+    try {
+      await deleteAccountRequest(confirmUsername)
+    } catch (err: unknown) {
+      // 401: the server no longer knows this session (it expired, or the account is already gone),
+      // so there is nothing left to sign out of. Forget it here as well. Any other error keeps you signed in.
+      if (err instanceof ApiError && err.status === 401) {
+        clearToken()
+        setState({ status: 'signed-out' })
+      }
+      throw err
+    }
+    // Deleted. The server already ended every session, so just forget the token on this device.
+    clearToken()
+    setState({ status: 'signed-out' })
+  }, [])
+
   const updateUser = useCallback((user: User) => {
     setState((current) => (current.status === 'signed-in' ? { status: 'signed-in', user } : current))
   }, [])
@@ -57,8 +73,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ state, signInWithGoogle, signOut, updateUser, retry }),
-    [state, signInWithGoogle, signOut, updateUser, retry],
+    () => ({ state, signInWithGoogle, signOut, deleteAccount, updateUser, retry }),
+    [state, signInWithGoogle, signOut, deleteAccount, updateUser, retry],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

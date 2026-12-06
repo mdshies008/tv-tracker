@@ -71,3 +71,14 @@ export async function updateProfile(env: Env, userId: string, patch: ProfilePatc
     throw err
   }
 }
+
+// Deletes one user and everything that belongs to them, in one all-or-nothing step: their library, every sign-in
+// session (on all devices) and the account row itself. The shared catalogue (shows and their TMDB ids) stays,
+// because it holds nothing personal and other people's libraries use it.
+export async function deleteAccount(env: Env, userId: string): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM library_entries WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
+  ])
+}

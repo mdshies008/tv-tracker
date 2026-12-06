@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import Avatar from '../components/Avatar'
+import DeleteAccount from '../components/DeleteAccount'
 import GoogleSignInButton from '../components/GoogleSignInButton'
 import PageHeader from '../components/PageHeader'
 import ProfileDetails from '../components/ProfileDetails'
@@ -47,6 +48,9 @@ function LibraryCounts() {
 
 export default function ProfilePage() {
   const { state, signOut, retry } = useAuth()
+  // True right after you deleted your account, so the guest view can confirm it. Cleared when somebody signs in.
+  const [deleted, setDeleted] = useState(false)
+  if (deleted && state.status === 'signed-in') setDeleted(false)
 
   let content: ReactNode
 
@@ -73,16 +77,25 @@ export default function ProfilePage() {
 
     case 'signed-out':
       content = (
-        <section className="card profile-card">
-          <div className="avatar" aria-hidden="true">
-            ?
-          </div>
-          <div>
-            <h2>Guest</h2>
-            <p className="muted">Sign in to start tracking what you watch.</p>
-            <GoogleSignInButton />
-          </div>
-        </section>
+        <>
+          {deleted && (
+            <section className="card notice" role="status">
+              <p>
+                <span aria-hidden="true">✓ </span>Your account and everything in it have been deleted.
+              </p>
+            </section>
+          )}
+          <section className="card profile-card">
+            <div className="avatar" aria-hidden="true">
+              ?
+            </div>
+            <div>
+              <h2>Guest</h2>
+              <p className="muted">Sign in to start tracking what you watch.</p>
+              <GoogleSignInButton />
+            </div>
+          </section>
+        </>
       )
       break
 
@@ -104,6 +117,8 @@ export default function ProfilePage() {
           <ProfileDetails user={user} />
 
           <LibraryCounts />
+
+          <DeleteAccount user={user} onDeleted={() => setDeleted(true)} />
         </>
       )
       break

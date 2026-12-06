@@ -105,6 +105,21 @@ export function describeProfileError(err: unknown): string {
   return describeApiError(err)
 }
 
+// Permanently deletes the signed-in account, its whole library and every sign-in session.
+// The username has to be sent as a safety check; the server refuses (and deletes nothing) if it does not match.
+export async function deleteAccountRequest(confirmUsername: string): Promise<void> {
+  await apiFetch<{ deleted: boolean }>('/api/me', { method: 'DELETE', body: JSON.stringify({ confirmUsername }) })
+}
+
+// Like describeApiError, but with messages that make sense when deleting your account.
+export function describeDeleteError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.code === 'confirmation_mismatch') return 'The username you typed does not match yours.'
+    if (err.status === 401) return 'Your session has expired, so nothing was deleted. Sign in again to delete your account.'
+  }
+  return describeApiError(err)
+}
+
 export function logoutRequest(): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST' })
 }
