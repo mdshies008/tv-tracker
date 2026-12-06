@@ -152,6 +152,27 @@ a {
     align-items: stretch;
     gap: 8px;
   }
+
+  /* On a phone all five tabs share the width equally, so none of them is cut off. Long names wrap. */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    overflow: visible;
+  }
+
+  .tabs a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 4px 2px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+  }
 }
 
 /* ---------- building blocks ---------- */
