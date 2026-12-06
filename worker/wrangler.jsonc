@@ -11,9 +11,10 @@
   "vars": {
     // Comma-separated list of websites allowed to call this API from a browser (CORS).
     // Origin = scheme + host only, no path, no trailing slash.
-    "ALLOWED_ORIGINS": "http://localhost:5173,https://YOUR-GITHUB-USERNAME.github.io",
+    "ALLOWED_ORIGINS": "http://localhost:5173,https://mdshies008.github.io",
+
     // Public Google OAuth client id (not a secret). The Worker only accepts Google tokens issued for this id.
-    "GOOGLE_CLIENT_ID": "477793912471-odss0hj76ls9l047d5bfjgvj6rd6qb0v.apps.googleusercontent.com",
+    "GOOGLE_CLIENT_ID": "477793912471-odss0hj76ls9l047d5bfjgvj6rd6qb0v.apps.googleusercontent.com"
   },
 
   // Secrets are never written here. Locally they live in worker/.dev.vars (git-ignored);
@@ -25,10 +26,8 @@
     {
       "binding": "DB",
       "database_name": "tv-tracker-db",
-      // Replace with the id printed by `npx wrangler d1 create tv-tracker-db`.
-      // Local development ignores this value; deploying needs the real one.
-      "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations",
-    },
-  ],
+      "database_id": "c56a3493-dbcc-46d2-9d66-b20208eb4e0d",
+      "migrations_dir": "migrations"
+    }
+  ]
 }
