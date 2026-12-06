@@ -12,6 +12,7 @@ export interface AuthContextValue {
   /** Exchanges Google's ID token for a session. Throws if the sign-in fails. */
   signInWithGoogle: (credential: string) => Promise<void>
   signOut: () => Promise<void>
+  updateUser: (user: User) => void
   /** Try again after an 'error' state. */
   retry: () => void
 }

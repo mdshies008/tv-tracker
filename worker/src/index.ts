@@ -5,6 +5,7 @@ import { addToLibrary, libraryCounts, listLibrary, removeFromLibrary, updateLibr
 import { plannedRoutes } from './routes/planned'
 import { search } from './routes/search'
 import { stats } from './routes/stats'
+import { updateMe } from './routes/profile'   // under the planned import
 
 // Route table: "METHOD /path" -> handler.
 // plannedRoutes goes last, so never leave a route in both places (the planned stub would win).
@@ -13,6 +14,7 @@ const routes = new Map<string, Handler>([
   ['POST /api/auth/google', googleLogin],
   ['POST /api/auth/logout', logout],
   ['GET /api/me', me],
+  ['PATCH /api/me', updateMe],                
   ['GET /api/search', search],
   ['GET /api/library', listLibrary],
   ['GET /api/library/counts', libraryCounts],

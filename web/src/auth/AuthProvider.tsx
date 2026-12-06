@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { describeApiError, getMe, loginWithGoogle, logoutRequest, ApiError } from '../lib/api'
 import { clearToken, getToken, setToken } from '../lib/session'
 import { AuthContext, type AuthContextValue, type AuthState } from './AuthContext'
+import type { User } from '../lib/types'   // add under the session import
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
   // If a token was saved, we have to ask the server whether it is still valid.
@@ -45,14 +46,19 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'signed-out' })
   }, [])
 
+    // add above `const retry = ...`
+  const updateUser = useCallback((user: User) => {
+    setState((current) => (current.status === 'signed-in' ? { status: 'signed-in', user } : current))
+  }, [])
+
   const retry = useCallback(() => {
     setState({ status: 'loading' })
     setAttempt((n) => n + 1)
   }, [])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ state, signInWithGoogle, signOut, retry }),
-    [state, signInWithGoogle, signOut, retry],
+    () => ({ state, signInWithGoogle, signOut, updateUser, retry }),
+    [state, signInWithGoogle, signOut, updateUser, retry],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

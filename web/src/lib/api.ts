@@ -1,6 +1,6 @@
 import { API_URL } from './config'
 import { getToken } from './session'
-import type { EntryPatch, LibraryEntry, SearchResult, ShowKind, Stats, StatsKind, User } from './types'
+import type { EntryPatch, LibraryEntry, ProfilePatch, SearchResult, ShowKind, Stats, StatsKind, User } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -86,6 +86,23 @@ export function loginWithGoogle(credential: string): Promise<LoginResponse> {
 export async function getMe(signal?: AbortSignal): Promise<User> {
   const { user } = await apiFetch<{ user: User }>('/api/me', { signal })
   return user
+}
+
+// Saves a new username and/or bio for the signed-in user. Returns the saved profile.
+export async function updateProfile(patch: ProfilePatch): Promise<User> {
+  const { user } = await apiFetch<{ user: User }>('/api/me', { method: 'PATCH', body: JSON.stringify(patch) })
+  return user
+}
+
+// Like describeApiError, but with messages that make sense when saving your profile.
+export function describeProfileError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.code === 'username_taken') return 'That username is taken. Try another one.'
+    if (err.status === 401) return 'Your session has expired. Sign out and sign in again on this tab.'
+    if (err.code === 'invalid_username') return 'That username is not allowed.'
+    if (err.code === 'invalid_bio') return 'That bio is not allowed.'
+  }
+  return describeApiError(err)
 }
 
 export function logoutRequest(): Promise<{ ok: boolean }> {

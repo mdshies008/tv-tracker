@@ -212,7 +212,8 @@ a {
 }
 
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: var(--text);
   background: var(--bg);
@@ -222,7 +223,8 @@ select {
 }
 
 input:disabled,
-select:disabled {
+select:disabled,
+textarea:disabled {
   opacity: 0.6;
 }
 
@@ -325,6 +327,86 @@ select:disabled {
 
 .details dd {
   margin: 0;
+}
+
+.bio-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.section-head .btn {
+  margin-top: 0;
+}
+
+.profile-form {
+  display: grid;
+  gap: 16px;
+  max-width: 32rem;
+}
+
+.form-field {
+  display: grid;
+  gap: 4px;
+}
+
+.form-field label {
+  font-weight: 600;
+}
+
+.form-field input,
+.form-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.form-field textarea {
+  resize: vertical;
+  min-height: 6rem;
+}
+
+.form-field [aria-invalid='true'] {
+  border-color: var(--bad);
+}
+
+.form-field .hint,
+.form-field .error-text {
+  margin: 0;
+}
+
+.form-field .hint,
+.counter {
+  font-size: 0.85rem;
+}
+
+.counter {
+  margin: 0;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.counter.is-over {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.form-actions .btn {
+  margin-top: 0;
+}
+
+.saved-note {
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+}
+
+.saved-note span {
+  color: var(--ok);
 }
 
 /* ---------- api status ---------- */

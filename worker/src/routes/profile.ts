@@ -1,0 +1,81 @@
+import { getSessionUser } from '../auth/session'
+import { getUserById } from '../auth/users'
+import { json } from '../http'
+import {
+  bioProblem,
+  normalizeBio,
+  normalizeUsername,
+  updateProfile,
+  usernameProblem,
+  type ProfilePatch,
+} from '../profile'
+
+const MAX_BODY_BYTES = 8 * 1024
+
+function badRequest(error: string, message: string): Response {
+  return json({ error, message }, { status: 400 })
+}
+
+// PATCH /api/me    header: Authorization: Bearer <token>
+//                  body: { "username": "shies", "bio": "I watch too much anime." }
+// Send either field or both. Fields you leave out stay as they are. Only your own profile can be changed.
+// Answers { user } with the saved profile.
+export async function updateMe(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(request, env)
+  if (!user) return json({ error: 'unauthorized' }, { status: 401 })
+
+  if (Number(request.headers.get('Content-Length') ?? 0) > MAX_BODY_BYTES) {
+    return json({ error: 'payload_too_large' }, { status: 413 })
+  }
+  const text = await request.text()
+  if (text.length > MAX_BODY_BYTES) return json({ error: 'payload_too_large' }, { status: 413 })
+
+  let body: unknown
+  try {
+    body = JSON.parse(text)
+  } catch {
+    return badRequest('invalid_body', 'Send a JSON object.')
+  }
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return badRequest('invalid_body', 'Send a JSON object.')
+  }
+  const fields = body as Record<string, unknown>
+
+  const wantsUsername = Object.hasOwn(fields, 'username')
+  const wantsBio = Object.hasOwn(fields, 'bio')
+  if (!wantsUsername && !wantsBio) return badRequest('nothing_to_update', 'There is nothing to change.')
+
+  // Only these two fields are ever read from the body. Anything else the browser sends (id, displayName, ...) is ignored.
+  const patch: ProfilePatch = {}
+
+  if (wantsUsername) {
+    if (typeof fields.username !== 'string') return badRequest('invalid_username', 'The username must be text.')
+    const username = normalizeUsername(fields.username)
+    // Sending the username you already have is fine, even if it is one the current rules would not allow
+    // (names made at sign-up can be longer than a chosen one may be).
+    if (username !== user.username) {
+      const problem = usernameProblem(username)
+      if (problem) return badRequest('invalid_username', problem)
+      patch.username = username
+    }
+  }
+
+  if (wantsBio) {
+    if (typeof fields.bio !== 'string') return badRequest('invalid_bio', 'The bio must be text.')
+    const bio = normalizeBio(fields.bio)
+    const problem = bioProblem(bio)
+    if (problem) return badRequest('invalid_bio', problem)
+    if (bio !== user.bio) patch.bio = bio
+  }
+
+  if (Object.keys(patch).length > 0) {
+    const result = await updateProfile(env, user.id, patch)
+    if (result === 'username_taken') {
+      return json({ error: 'username_taken', message: 'That username is taken.' }, { status: 409 })
+    }
+  }
+
+  const saved = await getUserById(env, user.id)
+  if (!saved) throw new Error('user is missing right after the profile was updated')
+  return json({ user: saved })
+}

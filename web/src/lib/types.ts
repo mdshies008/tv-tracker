@@ -24,6 +24,12 @@ export interface User {
   createdAt: string
 }
 
+// The parts of your profile you can change. Send either one or both.
+export interface ProfilePatch {
+  username?: string
+  bio?: string
+}
+
 // One search result from GET /api/search (same shape as the Worker's SearchResult).
 export interface SearchResult {
   tmdbId: number
