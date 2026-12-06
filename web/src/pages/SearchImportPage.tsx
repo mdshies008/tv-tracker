@@ -3,7 +3,7 @@ import { useAuth } from '../auth/AuthContext'
 import PageHeader from '../components/PageHeader'
 import SignInNotice from '../components/SignInNotice'
 import { addToLibrary, describeLibraryError, describeSearchError, searchShows } from '../lib/api'
-import type { SearchResult } from '../lib/types'
+import { KIND_INFO, type SearchResult, type ShowKind } from '../lib/types'
 
 const MIN_QUERY_LENGTH = 2
 const MAX_QUERY_LENGTH = 100
@@ -21,17 +21,19 @@ type SearchState =
   | { status: 'done'; query: string; results: SearchResult[] }
   | { status: 'error'; message: string }
 
-function ResultItem({ result, onAdded }: { result: SearchResult; onAdded: (tmdbId: number) => void }) {
+function ResultItem({ result, onAdded }: { result: SearchResult; onAdded: (tmdbId: number, kind: ShowKind) => void }) {
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const meta = [result.year, result.originalTitle].filter((part) => part !== null).join(' · ')
+  const kindTitle = KIND_INFO[result.kind].title
 
   async function add() {
     setAdding(true)
     setError(null)
     try {
-      await addToLibrary(result.tmdbId)
-      onAdded(result.tmdbId)
+      const { entry } = await addToLibrary(result.tmdbId)
+      // The Worker has the final say on which half it belongs to, so show the half it was really saved in.
+      onAdded(result.tmdbId, entry.kind)
     } catch (err: unknown) {
       setError(describeLibraryError(err))
     } finally {
@@ -50,14 +52,17 @@ function ResultItem({ result, onAdded }: { result: SearchResult; onAdded: (tmdbI
       )}
       <div className="result-body">
         <h3 className="result-title">{result.title}</h3>
-        {meta && <p className="result-meta">{meta}</p>}
+        <p className="result-meta">
+          <span className="badge badge-kind">{kindTitle}</span>
+          {meta && ` ${meta}`}
+        </p>
         <p className="result-overview">{result.overview || 'No description available.'}</p>
         <div className="result-actions">
           {result.inLibrary ? (
             <span className="badge badge-ok">In your library</span>
           ) : (
             <button type="button" className="btn btn-small" disabled={adding} onClick={() => void add()}>
-              {adding ? 'Adding…' : 'Add to library'}
+              {adding ? 'Adding…' : `Add to ${kindTitle}`}
             </button>
           )}
           {error && <p className="error-text">{error}</p>}
@@ -96,13 +101,13 @@ function SearchBox() {
   }
 
   // After a successful add: flip that result to "In your library" without searching again.
-  function markAdded(tmdbId: number) {
+  function markAdded(tmdbId: number, kind: ShowKind) {
     setSearch((current) =>
       current.status === 'done'
         ? {
             ...current,
             results: current.results.map((result) =>
-              result.tmdbId === tmdbId ? { ...result, inLibrary: true } : result,
+              result.tmdbId === tmdbId ? { ...result, kind, inLibrary: true } : result,
             ),
           }
         : current,
@@ -116,8 +121,8 @@ function SearchBox() {
           type="search"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Search for a TV series…"
-          aria-label="Search for a TV series"
+          placeholder="Search for a series or anime…"
+          aria-label="Search for a series or anime"
           maxLength={MAX_QUERY_LENGTH}
           autoComplete="off"
         />
@@ -126,8 +131,8 @@ function SearchBox() {
         </button>
       </form>
       <p className="hint">
-        TV series only. Movies are never added. Japanese anime has its own database, and its search comes in a later
-        step.
+        TV series and anime only. Movies are never added. Japanese animation goes to your Anime library, everything
+        else to TV Shows.
       </p>
 
       <div aria-live="polite">
@@ -135,7 +140,7 @@ function SearchBox() {
 
         {search.status === 'done' &&
           (search.results.length === 0 ? (
-            <p className="muted search-note">No TV series found for “{search.query}”.</p>
+            <p className="muted search-note">No series found for “{search.query}”.</p>
           ) : (
             <ul className="result-list">
               {search.results.map((result) => (

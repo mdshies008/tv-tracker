@@ -12,9 +12,14 @@ export class UpstreamError extends Error {}
 
 export type AirStatus = 'upcoming' | 'airing' | 'finished' | 'cancelled'
 
+/** Which results a search returns: one half of the database, or both. */
+export type SearchKind = ShowKind | 'all'
+
 // What we send to the website for each search result.
 export interface SearchResult {
   tmdbId: number
+  /** Which half of the database it belongs to (Rule #1, decided in classify.ts). */
+  kind: ShowKind
   title: string
   originalTitle: string | null
   year: number | null
@@ -104,14 +109,13 @@ async function readJson<T>(response: Response): Promise<T> {
   }
 }
 
-// Japanese animation belongs to the Anime half, so it must not show up in TV Shows.
-// (Rule #1, decided in classify.ts.)
-function belongsToTvHalf(item: TmdbSearchItem): boolean {
-  const kind = classifyKind({
+// Which half a search result belongs to. The same rule is applied again to the full details when
+// somebody adds the series, and that second answer is the one that counts.
+function kindOfSearchItem(item: TmdbSearchItem): ShowKind {
+  return classifyKind({
     isAnimation: (item.genre_ids ?? []).includes(TMDB_ANIMATION_GENRE_ID),
     originCountries: item.origin_country ?? [],
   })
-  return kind === 'tv'
 }
 
 function toSearchResult(item: TmdbSearchItem): SearchResult {
@@ -119,6 +123,7 @@ function toSearchResult(item: TmdbSearchItem): SearchResult {
   const originalTitle = item.original_name && item.original_name !== item.name ? item.original_name : null
   return {
     tmdbId: item.id,
+    kind: kindOfSearchItem(item),
     title: item.name,
     originalTitle,
     year: yearMatch ? Number(yearMatch[1]) : null,
@@ -128,7 +133,8 @@ function toSearchResult(item: TmdbSearchItem): SearchResult {
 }
 
 // Searches TMDB's TV endpoint. It only ever returns TV series, never movies.
-export async function searchTv(env: Env, query: string): Promise<SearchResult[]> {
+// `kind` keeps only one half of the database ('anime' or 'tv'); 'all' keeps both.
+export async function searchTv(env: Env, query: string, kind: SearchKind = 'all'): Promise<SearchResult[]> {
   const response = await tmdbGet(env, '/search/tv', {
     query,
     include_adult: 'false',
@@ -139,7 +145,8 @@ export async function searchTv(env: Env, query: string): Promise<SearchResult[]>
     throw new UpstreamError(`TMDB search failed with status ${response.status}`)
   }
   const body = await readJson<{ results?: TmdbSearchItem[] }>(response)
-  return (body.results ?? []).filter(belongsToTvHalf).map(toSearchResult)
+  const results = (body.results ?? []).map(toSearchResult)
+  return kind === 'all' ? results : results.filter((result) => result.kind === kind)
 }
 
 // Fetches one series by its TMDB id and decides which half of the database it belongs to.
@@ -162,7 +169,7 @@ export async function getTvDetails(env: Env, tmdbId: string): Promise<ShowDetail
     originCountries: body.origin_country ?? [],
   })
   const totalEpisodes = body.number_of_episodes
-    // TMDB leaves episode_run_time empty for many newer shows. Then the length of the latest episode is the best guess.
+  // TMDB leaves episode_run_time empty for many newer shows. Then the length of the latest episode is the best guess.
   const lastEpisodeRuntime = body.last_episode_to_air?.runtime
   const runtime = (body.episode_run_time ?? []).find(isMinutes) ?? (isMinutes(lastEpisodeRuntime) ? lastEpisodeRuntime : null)
 

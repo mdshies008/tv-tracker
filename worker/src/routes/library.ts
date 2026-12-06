@@ -121,15 +121,6 @@ export async function addToLibrary(request: Request, env: Env): Promise<Response
       if (!show) {
         return json({ error: 'show_not_found', message: 'TMDB has no TV series with that id.' }, { status: 404 })
       }
-      if (show.kind !== 'tv') {
-        return json(
-          {
-            error: 'wrong_kind',
-            message: 'This is Japanese animation, which belongs in the Anime library. That library is not open yet.',
-          },
-          { status: 422 },
-        )
-      }
       showId = await insertShow(env, TMDB_TV_PROVIDER, externalId, show)
     }
 

@@ -33,6 +33,8 @@ export interface ProfilePatch {
 // One search result from GET /api/search (same shape as the Worker's SearchResult).
 export interface SearchResult {
   tmdbId: number
+    /** Which half of the database it belongs to (and so which library it will be added to). */
+  kind: ShowKind
   title: string
   /** Only set when it differs from the title (for example a non-English original name). */
   originalTitle: string | null

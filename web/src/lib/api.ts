@@ -4,7 +4,7 @@ import type { EntryPatch, LibraryEntry, ProfilePatch, SearchResult, ShowKind, St
 
 export class ApiError extends Error {
   status: number
-  /** The Worker's short error code (like "wrong_kind"), when it sent one. */
+  /** The Worker's short error code (like "show_not_found"), when it sent one. */
   code: string | null
 
   constructor(status: number, message: string, code: string | null = null) {
@@ -109,28 +109,12 @@ export function logoutRequest(): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST' })
 }
 
-// Searches TV shows (never movies). Signed-in users only.
+// Searches TV series, anime included (never movies). Each result says which half it belongs to.
+// Signed-in users only.
 export async function searchShows(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
-  const params = new URLSearchParams({ q: query, kind: 'tv' })
+  const params = new URLSearchParams({ q: query, kind: 'all' })
   const { results } = await apiFetch<{ results: SearchResult[] }>(`/api/search?${params.toString()}`, { signal })
   return results
-}
-
-// Your numbers for the Stats tab. A year means "series completed with a finish date in that year"; null is all time.
-export function getStats(year: number | null, kind: StatsKind, signal?: AbortSignal): Promise<Stats> {
-  const params = new URLSearchParams()
-  if (year !== null) params.set('year', String(year))
-  if (kind !== 'all') params.set('kind', kind)
-  const query = params.toString()
-  return apiFetch<Stats>(`/api/stats${query ? `?${query}` : ''}`, { signal })
-}
-
-// Like describeApiError, but with messages that make sense for the stats.
-export function describeStatsError(err: unknown): string {
-  if (err instanceof ApiError && err.status === 401) {
-    return 'Your session has expired. Sign out and sign in again on the Profile tab.'
-  }
-  return describeApiError(err)
 }
 
 // Like describeApiError, but with messages that make sense for a search.
@@ -174,13 +158,27 @@ export async function removeFromLibrary(showId: number): Promise<void> {
   await apiFetch<{ ok: boolean }>(`/api/library?showId=${showId}`, { method: 'DELETE' })
 }
 
+// Your numbers for the Stats tab. A year means "series completed with a finish date in that year"; null is all time.
+export function getStats(year: number | null, kind: StatsKind, signal?: AbortSignal): Promise<Stats> {
+  const params = new URLSearchParams()
+  if (year !== null) params.set('year', String(year))
+  if (kind !== 'all') params.set('kind', kind)
+  const query = params.toString()
+  return apiFetch<Stats>(`/api/stats${query ? `?${query}` : ''}`, { signal })
+}
+
+// Like describeApiError, but with messages that make sense for the stats.
+export function describeStatsError(err: unknown): string {
+  if (err instanceof ApiError && err.status === 401) {
+    return 'Your session has expired. Sign out and sign in again on the Profile tab.'
+  }
+  return describeApiError(err)
+}
+
 // Like describeApiError, but with messages that make sense for the library.
 export function describeLibraryError(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 401) return 'Your session has expired. Sign out and sign in again on the Profile tab.'
-    if (err.code === 'wrong_kind') {
-      return 'This is Japanese animation, which belongs in the Anime library. That library is not open yet.'
-    }
     if (err.code === 'show_not_found') return 'TMDB no longer has this series.'
     if (err.code === 'not_in_library') return 'That series is not in your library any more. Reload the page.'
     if (err.code === 'dates_out_of_order') return 'The finish date cannot be before the start date.'

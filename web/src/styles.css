@@ -565,6 +565,12 @@ textarea:disabled {
   border-color: var(--ok);
 }
 
+/* Which half a search result belongs to: "Anime" or "TV Shows". */
+.badge-kind {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .library-list {
   margin-top: 0;
 }

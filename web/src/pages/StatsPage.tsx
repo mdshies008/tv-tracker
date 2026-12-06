@@ -57,7 +57,6 @@ function StatsBody({ data, stale }: { data: Stats; stale: boolean }) {
               ? 'Add some series and your numbers will show up here.'
               : 'Mark a series Completed with a finish date in that year and it will be counted.'}
           </p>
-          {year === null && scope.kind === 'anime' && <p className="hint">Anime search and adding come in a later step.</p>}
           {year === null && (
             <Link className="btn" to="/search">
               Search &amp; Import

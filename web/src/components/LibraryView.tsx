@@ -78,7 +78,6 @@ function Library({ kind }: { kind: ShowKind }) {
       <section className="card empty">
         <h2>Nothing here yet</h2>
         <p className="muted">Your {info.title.toLowerCase()} will show up here once you add some.</p>
-        {kind === 'anime' && <p className="hint">Anime search and adding come in a later step.</p>}
         <Link className="btn" to="/search">
           Search &amp; Import
         </Link>
