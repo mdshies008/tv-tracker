@@ -25,9 +25,11 @@ export async function createSession(env: Env, userId: string): Promise<string> {
   await env.DB.batch([
     // Housekeeping: drop sessions that have already expired.
     env.DB.prepare("DELETE FROM sessions WHERE expires_at <= datetime('now')"),
-    env.DB.prepare(
-      "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, datetime('now', ?))",
-    ).bind(tokenHash, userId, `+${SESSION_DAYS} days`),
+    env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, datetime('now', ?))").bind(
+      tokenHash,
+      userId,
+      `+${SESSION_DAYS} days`,
+    ),
   ])
   return token
 }
@@ -47,6 +49,13 @@ export async function getSessionUser(request: Request, env: Env): Promise<User |
     .bind(tokenHash)
     .first<UserRow>()
   return row ? toUser(row) : null
+}
+
+// A label for this sign-in session that is safe to pass around: the same one-way hash the database stores,
+// cut short. Used to give every session its own rate-limit bucket. Null if the request has no token.
+export async function sessionKey(request: Request): Promise<string | null> {
+  const token = readBearerToken(request)
+  return token ? (await sha256Hex(token)).slice(0, 32) : null
 }
 
 export async function deleteSession(request: Request, env: Env): Promise<void> {

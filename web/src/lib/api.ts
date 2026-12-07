@@ -50,6 +50,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 // A short message that is fine to show to the user.
 export function describeApiError(err: unknown): string {
   if (err instanceof ApiError) {
+    if (err.status === 429) return 'Too many requests. Please wait a minute and try again.'
     return err.status === 401
       ? 'Google sign-in was rejected. Please try again.'
       : `The server returned an error (${err.status}). Please try again.`
@@ -195,6 +196,7 @@ export function describeLibraryError(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 401) return 'Your session has expired. Sign out and sign in again on the Profile tab.'
     if (err.code === 'show_not_found') return 'TMDB no longer has this series.'
+    if (err.code === 'library_full') return 'Your library is full. Remove some series to add new ones.'
     if (err.code === 'not_in_library') return 'That series is not in your library any more. Reload the page.'
     if (err.code === 'dates_out_of_order') return 'The finish date cannot be before the start date.'
     if (err.code === 'invalid_episodes') return 'Episodes watched must be a whole number, 0 or more.'

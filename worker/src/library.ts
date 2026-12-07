@@ -109,6 +109,17 @@ export async function getEntry(env: Env, userId: string, showId: number): Promis
   return row ? toEntry(row) : null
 }
 
+/** The most series one account can hold (both halves together), so no account can grow without limit. */
+export const MAX_LIBRARY_ENTRIES = 3000
+
+/** How many series the user has in total. Cheaper than countEntries, because it does not need the catalogue. */
+export async function totalEntries(env: Env, userId: string): Promise<number> {
+  const row = await env.DB.prepare('SELECT COUNT(*) AS total FROM library_entries WHERE user_id = ?')
+    .bind(userId)
+    .first<{ total: number }>()
+  return row ? row.total : 0
+}
+
 /** How many series the user has in each half. */
 export async function countEntries(env: Env, userId: string): Promise<Record<ShowKind, number>> {
   const { results } = await env.DB.prepare(

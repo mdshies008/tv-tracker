@@ -3,6 +3,7 @@ import { googleLogin, logout, me } from './routes/auth'
 import { health } from './routes/health'
 import { addToLibrary, libraryCounts, listLibrary, removeFromLibrary, updateLibraryEntry } from './routes/library'
 import { plannedRoutes } from './routes/planned'
+import { checkRateLimits } from './rateLimit'
 import { deleteMe, updateMe } from './routes/profile'
 import { search } from './routes/search'
 import { stats } from './routes/stats'
@@ -36,10 +37,14 @@ export default {
     }
 
     const { pathname } = new URL(request.url)
-    const handler = routes.get(`${request.method} ${pathname}`)
+    const routeKey = `${request.method} ${pathname}`
+    const handler = routes.get(routeKey)
 
     try {
-      const response = handler ? await handler(request, env, ctx) : json({ error: 'not_found' }, { status: 404 })
+      // Too many requests from this visitor or session? Then the route does not even run.
+      const limited = await checkRateLimits(request, env, routeKey)
+      const response =
+        limited ?? (handler ? await handler(request, env, ctx) : json({ error: 'not_found' }, { status: 404 }))
       return withCors(response, cors)
     } catch (err) {
       console.error(

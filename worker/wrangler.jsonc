@@ -26,8 +26,23 @@
     {
       "binding": "DB",
       "database_name": "tv-tracker-db",
+      // The id printed by `npx wrangler d1 create tv-tracker-db`. Local development ignores it; deploying needs it.
       "database_id": "c56a3493-dbcc-46d2-9d66-b20208eb4e0d",
       "migrations_dir": "migrations"
     }
+  ],
+
+  // Speed limits that stop one person or one runaway script from hammering the API (see src/rateLimit.ts).
+  // "limit" = requests allowed per "period" seconds (10 or 60 only), counted separately in each Cloudflare location,
+  // so the numbers are approximate. namespace_id just has to be a unique whole number (as text).
+  "ratelimits": [
+    // Everything, per visitor address: a brake on floods.
+    { "name": "GENERAL_LIMITER", "namespace_id": "1001", "simple": { "limit": 240, "period": 60 } },
+    // Sign-in attempts, per visitor address.
+    { "name": "AUTH_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
+    // Anything that changes data (library, profile, delete account), per sign-in session.
+    { "name": "WRITE_LIMITER", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } },
+    // Searches (each one calls TMDB), per sign-in session.
+    { "name": "SEARCH_LIMITER", "namespace_id": "1004", "simple": { "limit": 20, "period": 60 } }
   ]
 }

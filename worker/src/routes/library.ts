@@ -8,7 +8,9 @@ import {
   insertShow,
   isWatchStatus,
   listEntries,
+  MAX_LIBRARY_ENTRIES,
   removeEntry,
+  totalEntries,
   updateEntry,
   type EntryPatch,
 } from '../library'
@@ -100,7 +102,8 @@ function upstreamError(err: UpstreamError): Response {
 
 // POST /api/library    body: { "provider": "tmdb_tv", "externalId": "1396" }
 // Adds a series to the signed-in user's library as "plan to watch".
-// The Worker fetches the series from TMDB itself, so the browser cannot choose what gets saved.
+// The Worker fetches the series from TMDB itself, so the browser cannot choose what gets saved,
+// and it decides the half too: Japanese animation goes to the Anime library, everything else to TV Shows.
 export async function addToLibrary(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(request, env)
   if (!user) return unauthorized()
@@ -112,6 +115,18 @@ export async function addToLibrary(request: Request, env: Env): Promise<Response
   }
   const externalId = parseExternalId(body.externalId)
   if (externalId === null) return badRequest('invalid_external_id', 'externalId must be a TMDB series id.')
+
+  // A full library cannot take anything new. Adding something it already has changes nothing, so that still works.
+  if ((await totalEntries(env, user.id)) >= MAX_LIBRARY_ENTRIES) {
+    const knownShowId = await findShowId(env, TMDB_TV_PROVIDER, externalId)
+    const alreadyHaveIt = knownShowId !== null && (await getEntry(env, user.id, knownShowId)) !== null
+    if (!alreadyHaveIt) {
+      return json(
+        { error: 'library_full', message: `A library can hold up to ${MAX_LIBRARY_ENTRIES} series. Remove some to add more.` },
+        { status: 409 },
+      )
+    }
+  }
 
   try {
     let showId = await findShowId(env, TMDB_TV_PROVIDER, externalId)
