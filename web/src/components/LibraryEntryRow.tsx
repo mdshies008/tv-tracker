@@ -1,19 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { describeLibraryError, removeFromLibrary, updateEntry } from '../lib/api'
 import { localToday, statusChangePatch } from '../lib/progress'
-import { AIR_STATUS_LABELS, WATCH_STATUSES, type EntryPatch, type LibraryEntry } from '../lib/types'
+import { describeEntry } from '../lib/series'
+import { WATCH_STATUSES, type EntryPatch, type LibraryEntry } from '../lib/types'
 
 const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 const SAVE_DELAY_MS = 700
-
-// "2008 · Ended · 62 episodes"
-function describeEntry(entry: LibraryEntry): string {
-  const parts: string[] = []
-  if (entry.year !== null) parts.push(String(entry.year))
-  if (entry.airStatus) parts.push(AIR_STATUS_LABELS[entry.airStatus])
-  if (entry.totalEpisodes) parts.push(`${entry.totalEpisodes} ${entry.totalEpisodes === 1 ? 'episode' : 'episodes'}`)
-  return parts.join(' · ')
-}
 
 // A complete date the server will accept ('YYYY-MM-DD', year 1900 to 2100).
 function isSavableDate(text: string): boolean {
@@ -210,7 +203,9 @@ export default function LibraryEntryRow({ entry, onChanged, onRemoved }: Library
         </div>
       )}
       <div className="result-body">
-        <h3 className="result-title">{entry.title}</h3>
+        <h3 className="result-title">
+          <Link to={`/series/${entry.showId}`}>{entry.title}</Link>
+        </h3>
         {entry.originalTitle && <p className="result-meta">{entry.originalTitle}</p>}
         {meta && <p className="result-meta">{meta}</p>}
 

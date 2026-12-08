@@ -32,7 +32,11 @@ export default function Layout() {
 
       <footer className="container app-footer">
         <ApiStatus />
-        <p className="attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+                <p className="attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        {/* Plain pages in web/public, so they work as ordinary addresses (Google asks for these links). */}
+        <p className="attribution">
+          <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a>
+        </p>
       </footer>
     </div>
   )

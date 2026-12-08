@@ -33,7 +33,7 @@ export interface ProfilePatch {
 // One search result from GET /api/search (same shape as the Worker's SearchResult).
 export interface SearchResult {
   tmdbId: number
-    /** Which half of the database it belongs to (and so which library it will be added to). */
+  /** Which half of the database it belongs to (and so which library it will be added to). */
   kind: ShowKind
   title: string
   /** Only set when it differs from the title (for example a non-English original name). */
@@ -118,4 +118,31 @@ export interface Stats {
 export const KIND_INFO: Record<ShowKind, { title: string; description: string }> = {
   anime: { title: 'Anime', description: 'Animation made in Japan.' },
   tv: { title: 'TV Shows', description: 'Every series that is not anime.' },
+}
+
+// One season of a series, from GET /api/series. Season 0 is TMDB's "Specials".
+export interface SeasonInfo {
+  seasonNumber: number
+  name: string | null
+  /** 'YYYY-MM-DD' */
+  airDate: string | null
+  episodeCount: number
+  /** The episode numbers you have watched in this season, ascending. */
+  watched: number[]
+}
+
+// Everything the page of one series needs, from GET /api/series.
+export interface SeriesData {
+  entry: LibraryEntry
+  synopsis: string | null
+  seasons: SeasonInfo[]
+}
+
+// One episode of a season, from GET /api/series/episodes.
+export interface EpisodeInfo {
+  episodeNumber: number
+  name: string | null
+  /** 'YYYY-MM-DD' */
+  airDate: string | null
+  runtimeMin: number | null
 }

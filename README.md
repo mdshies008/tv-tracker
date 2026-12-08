@@ -19,11 +19,17 @@ The site has five tabs:
 | --- | --- |
 | **Profile** | Sign in with Google, pick a username, write a short bio, sign out, or delete your account. |
 | **Search & Import** | Search TMDB and add a series with one click. It lands in the Anime or TV Shows library automatically. The Import card is a placeholder (see "Ideas for later"). |
-| **Anime** | Your anime library: status, episodes watched, score (1 to 10), start and finish dates. |
+| **Anime** | Your anime library: status, episodes watched, score (1 to 10), start and finish dates. Click a title to open the series page. |
 | **TV Shows** | The same, for everything that isn't anime. |
 | **Stats** | Totals, hours watched, score spread and series finished per year or month, for all time or one year, for both halves or one. |
 
 Watch statuses: Watching, Completed, On hold, Dropped, Plan to watch.
+
+**Series page** (`/#/series/<id>`, opened by clicking a title in your library): the poster, synopsis and your
+progress, then the series' seasons. Each season opens into its episodes (title, air date, length) and shows how many
+you have watched. TMDB's "Specials" (season 0) are listed separately and are not part of your episode count or your
+stats. For now the page only shows your progress (your episode count read as "the first N episodes, in order");
+ticking individual episodes is the next step.
 
 Privacy and terms pages live in `web/public/` (`privacy.html`, `terms.html`) and are linked from the footer.
 
@@ -156,6 +162,8 @@ All routes are under the Worker's address. "Signed in" means an `Authorization: 
 | `POST /api/library` | yes | Add a series as "Plan to watch". Body `{ "provider": "tmdb_tv", "externalId": "1396" }`; the Worker fetches it from TMDB itself and picks the half. |
 | `PATCH /api/library` | yes | Change status, episodes watched, score or dates on an entry. |
 | `DELETE /api/library` | yes | Remove an entry. |
+| `GET /api/series?showId=` | yes | The page of one series in your library: entry, synopsis, seasons with the episodes watched in each. The first visit (and, while a series is airing, once a day) fetches the seasons from TMDB. |
+| `GET /api/series/episodes?showId=&season=` | yes | The episodes of one season (number, title, air date, length), straight from TMDB. |
 | `GET /api/stats?year=&kind=all\|anime\|tv` | yes | The numbers for the Stats tab. |
 | `POST /api/import` | n/a | Planned. Answers `501 not_implemented`. |
 
@@ -177,7 +185,7 @@ To stop one person or one runaway script from using up the free daily allowance,
 | Any request (except CORS preflight) | 240 | visitor address |
 | Sign-in (`POST /api/auth/google`) | 10 | visitor address |
 | Changing data (profile, library, delete account) | 30 | session |
-| Search (each one calls TMDB) | 20 | session |
+| Search, and opening a season's episodes (each one calls TMDB) | 20 (shared) | session |
 
 A blocked request gets `429 rate_limited` with a `Retry-After: 60` header, and the site shows a "please wait
 a minute" message. These limits are **approximate and permissive**: Cloudflare counts per location and only
@@ -213,14 +221,15 @@ tv-tracker/
 │       ├── auth/             AuthContext + AuthProvider: who is signed in
 │       ├── components/       Layout (header, tabs, footer), LibraryView, LibraryEntryRow,
 │       │                     DeleteAccount, GoogleSignInButton, BarChart, ...
-│       ├── pages/            one file per tab (Profile, SearchImport, Anime, TvShows, Stats) + NotFound
+│       ├── pages/            one file per tab (Profile, SearchImport, Anime, TvShows, Stats), SeriesPage, NotFound
 │       └── lib/              api.ts (talks to the Worker), session.ts (token storage), types.ts, ...
 └── worker/                   the backend (Cloudflare Worker + D1)
     ├── wrangler.jsonc        Worker config: D1 binding, vars, required secret, speed limits
     ├── .dev.vars.example     template for the local secrets file (.dev.vars is git-ignored)
     ├── migrations/
     │   ├── 0001_init.sql     users, shows, show_external_ids, library_entries
-    │   └── 0002_sessions.sql sessions
+    │   ├── 0002_sessions.sql sessions
+    │   └── 0003_seasons.sql  show_seasons, shows.seasons_synced_at
     └── src/
         ├── index.ts          router (one Map keyed "METHOD /path"), CORS, rate limits, error handling
         ├── http.ts           json() and CORS helpers
@@ -229,6 +238,7 @@ tv-tracker/
         ├── library.ts        the shared catalogue and each user's library
         ├── profile.ts        username/bio rules, delete account
         ├── stats.ts          the Stats numbers
+        ├── series.ts         the season list of a series (fetched from TMDB, kept in D1)
         ├── rateLimit.ts      speed limits
         ├── auth/             Google token check, sessions, user lookup
         └── routes/           one file per group of routes
@@ -245,14 +255,17 @@ Database changes: once a migration has been applied to the live database, add a 
 - **No framework in the Worker.** A small route table in `src/index.ts` is enough.
 - **Two separate installs** (`web/` and `worker/` each have their own `node_modules`), no npm workspaces.
 - **Google sign-in only, open to everyone.** There are no passwords to store.
-- **Progress is one episode count per series.** Season-by-season tracking would need extra tables.
+- **Progress is one episode count per series** (specials not included), and the series page splits it into
+  seasons. Ticking single episodes will be stored compactly (one text field per library entry, like `1-12,14`),
+  not as one database row per episode, so marking a 1,000-episode series costs one write on the free D1 quota.
 
 ## Ideas for later
 
-- Season and episode breakdown (TMDB has the data).
+- Tick individual episodes on the series page (step 2 of the season work).
 - Import from MyAnimeList. The Import card on Search & Import lists MyAnimeList and AniList as placeholders and
   `POST /api/import` is a stub; check each site's terms for API use before wiring one up.
-- A way to refresh a series' details (air status, episode count) from TMDB after it was added.
+- Refresh the rest of a series' details (title, poster, synopsis) from TMDB. Today only the season list, episode
+  total and air status are refreshed, when you open the series page of a series that is still airing.
 - Exact limits instead of approximate ones (a daily quota per account kept in D1, plus a switch to ban an
   account), if abuse ever shows up.
 

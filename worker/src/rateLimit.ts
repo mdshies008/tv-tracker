@@ -28,6 +28,8 @@ const ROUTE_RULES = new Map<string, Rule>([
   ['PATCH /api/library', WRITE],
   ['DELETE /api/library', WRITE],
   ['GET /api/search', { limiter: 'SEARCH_LIMITER', by: 'session' }],
+  // Opening a season asks TMDB for its episodes, just like a search does.
+  ['GET /api/series/episodes', { limiter: 'SEARCH_LIMITER', by: 'session' }],
 ])
 
 // The limits are in requests per 60 seconds, so waiting a minute always clears them.

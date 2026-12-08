@@ -66,6 +66,7 @@ interface TmdbTvDetails {
   number_of_episodes?: number
   episode_run_time?: number[]
   last_episode_to_air?: { runtime?: number | null } | null
+  seasons?: unknown
 }
 
 // TMDB's wording for a series' status -> ours (the `air_status` column).
@@ -80,6 +81,16 @@ const AIR_STATUSES = new Map<string, AirStatus>([
 
 function isMinutes(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0
+}
+
+// TMDB's status wording -> ours, or null when it is missing or not one we know.
+function parseAirStatus(status: unknown): AirStatus | null {
+  return (typeof status === 'string' ? AIR_STATUSES.get(status) : undefined) ?? null
+}
+
+// How many episodes TMDB says the series has (specials are not included), or null when that is not a sensible number.
+function parseTotalEpisodes(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
 }
 
 function posterUrl(path: string | null | undefined): string | null {
@@ -168,7 +179,6 @@ export async function getTvDetails(env: Env, tmdbId: string): Promise<ShowDetail
     isAnimation: (body.genres ?? []).some((genre) => genre.id === TMDB_ANIMATION_GENRE_ID),
     originCountries: body.origin_country ?? [],
   })
-  const totalEpisodes = body.number_of_episodes
   // TMDB leaves episode_run_time empty for many newer shows. Then the length of the latest episode is the best guess.
   const lastEpisodeRuntime = body.last_episode_to_air?.runtime
   const runtime = (body.episode_run_time ?? []).find(isMinutes) ?? (isMinutes(lastEpisodeRuntime) ? lastEpisodeRuntime : null)
@@ -180,8 +190,138 @@ export async function getTvDetails(env: Env, tmdbId: string): Promise<ShowDetail
     synopsis: body.overview ? body.overview : null,
     posterUrl: posterUrl(body.poster_path),
     firstAirDate: body.first_air_date && /^\d{4}-\d{2}-\d{2}$/.test(body.first_air_date) ? body.first_air_date : null,
-    airStatus: (body.status ? AIR_STATUSES.get(body.status) : undefined) ?? null,
-    totalEpisodes: Number.isInteger(totalEpisodes) && (totalEpisodes as number) >= 0 ? (totalEpisodes as number) : null,
+    airStatus: parseAirStatus(body.status),
+    totalEpisodes: parseTotalEpisodes(body.number_of_episodes),
     episodeRuntimeMin: runtime ?? null,
   }
+}
+
+// ---------- seasons and episodes ----------
+
+// Limits that keep a strange answer from TMDB from filling the database or the page.
+const MAX_SEASONS = 200
+const MAX_SEASON_NUMBER = 1000
+const MAX_EPISODES_PER_SEASON = 10000
+
+/** One season of a series. Season 0 is TMDB's "Specials". Seasons without any episode are left out. */
+export interface SeasonInfo {
+  seasonNumber: number
+  name: string | null
+  /** 'YYYY-MM-DD' */
+  airDate: string | null
+  episodeCount: number
+}
+
+/** What TMDB currently says about a series' seasons, plus the two numbers that change as a series airs. */
+export interface SeriesSnapshot {
+  seasons: SeasonInfo[]
+  totalEpisodes: number | null
+  airStatus: AirStatus | null
+}
+
+/** One episode of one season. */
+export interface EpisodeInfo {
+  episodeNumber: number
+  name: string | null
+  /** 'YYYY-MM-DD' */
+  airDate: string | null
+  runtimeMin: number | null
+}
+
+function isWholeNumber(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+}
+
+// A real calendar date written 'YYYY-MM-DD', or null.
+function parseDate(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null
+}
+
+// Text with the ends trimmed and a length limit, or null when there is nothing in it.
+function parseText(value: unknown, maxLength: number): string | null {
+  if (typeof value !== 'string') return null
+  const text = value.trim()
+  return text === '' ? null : text.slice(0, maxLength)
+}
+
+// The "seasons" list of TMDB's series details -> ours: sorted by season number, one entry per number,
+// and only seasons that have at least one episode.
+function parseSeasons(raw: unknown[]): SeasonInfo[] {
+  const bySeason = new Map<number, SeasonInfo>()
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue
+    const season = item as Record<string, unknown>
+    const seasonNumber = season.season_number
+    const episodeCount = season.episode_count
+    if (!isWholeNumber(seasonNumber, 0, MAX_SEASON_NUMBER)) continue
+    if (!isWholeNumber(episodeCount, 1, MAX_EPISODES_PER_SEASON)) continue
+    if (bySeason.has(seasonNumber)) continue
+    bySeason.set(seasonNumber, {
+      seasonNumber,
+      name: parseText(season.name, 200),
+      airDate: parseDate(season.air_date),
+      episodeCount,
+    })
+    if (bySeason.size >= MAX_SEASONS) break
+  }
+  return [...bySeason.values()].sort((a, b) => a.seasonNumber - b.seasonNumber)
+}
+
+// Fetches a series by its TMDB id and reads only its season list, episode total and air status.
+// Returns null when TMDB has no TV series with that id. `tmdbId` must already be checked to be plain digits.
+export async function getTvSeasons(env: Env, tmdbId: string): Promise<SeriesSnapshot | null> {
+  const response = await tmdbGet(env, `/tv/${encodeURIComponent(tmdbId)}`, { language: 'en-US' })
+  if (response.status === 404) return null
+  if (!response.ok) {
+    throw new UpstreamError(`TMDB details failed with status ${response.status}`)
+  }
+
+  const body = await readJson<TmdbTvDetails | null>(response)
+  if (!body || typeof body.name !== 'string' || body.name === '') {
+    throw new UpstreamError('TMDB returned a series without a name')
+  }
+  // A real series always has a (possibly empty) list. A missing one means the answer is not what we expect,
+  // and the seasons we already have must not be thrown away because of it.
+  if (!Array.isArray(body.seasons)) {
+    throw new UpstreamError('TMDB returned a series without a season list')
+  }
+
+  return {
+    seasons: parseSeasons(body.seasons),
+    totalEpisodes: parseTotalEpisodes(body.number_of_episodes),
+    airStatus: parseAirStatus(body.status),
+  }
+}
+
+// Fetches the episodes of one season. Returns null when TMDB has no such season.
+// `tmdbId` must already be checked to be plain digits, and `seasonNumber` to be a whole number.
+export async function getSeasonEpisodes(env: Env, tmdbId: string, seasonNumber: number): Promise<EpisodeInfo[] | null> {
+  const response = await tmdbGet(env, `/tv/${encodeURIComponent(tmdbId)}/season/${seasonNumber}`, { language: 'en-US' })
+  if (response.status === 404) return null
+  if (!response.ok) {
+    throw new UpstreamError(`TMDB season failed with status ${response.status}`)
+  }
+
+  const body = await readJson<{ episodes?: unknown } | null>(response)
+  if (!body || !Array.isArray(body.episodes)) {
+    throw new UpstreamError('TMDB returned a season without an episode list')
+  }
+
+  const byNumber = new Map<number, EpisodeInfo>()
+  for (const item of body.episodes) {
+    if (typeof item !== 'object' || item === null) continue
+    const episode = item as Record<string, unknown>
+    const episodeNumber = episode.episode_number
+    if (!isWholeNumber(episodeNumber, 1, MAX_EPISODES_PER_SEASON)) continue
+    if (byNumber.has(episodeNumber)) continue
+    byNumber.set(episodeNumber, {
+      episodeNumber,
+      name: parseText(episode.name, 300),
+      airDate: parseDate(episode.air_date),
+      runtimeMin: isMinutes(episode.runtime) ? episode.runtime : null,
+    })
+  }
+  return [...byNumber.values()].sort((a, b) => a.episodeNumber - b.episodeNumber)
 }

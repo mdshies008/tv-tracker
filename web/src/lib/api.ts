@@ -1,6 +1,17 @@
 import { API_URL } from './config'
 import { getToken } from './session'
-import type { EntryPatch, LibraryEntry, ProfilePatch, SearchResult, ShowKind, Stats, StatsKind, User } from './types'
+import type {
+  EntryPatch,
+  EpisodeInfo,
+  LibraryEntry,
+  ProfilePatch,
+  SearchResult,
+  SeriesData,
+  ShowKind,
+  Stats,
+  StatsKind,
+  User,
+} from './types'
 
 export class ApiError extends Error {
   status: number
@@ -172,6 +183,33 @@ export async function updateEntry(showId: number, patch: EntryPatch): Promise<Li
 
 export async function removeFromLibrary(showId: number): Promise<void> {
   await apiFetch<{ ok: boolean }>(`/api/library?showId=${showId}`, { method: 'DELETE' })
+}
+
+// The page of one series in your library: the entry, the synopsis and the seasons with what you have watched.
+// The first visit may take a moment, because the Worker fetches the seasons from TMDB then.
+export function getSeries(showId: number, signal?: AbortSignal): Promise<SeriesData> {
+  return apiFetch<SeriesData>(`/api/series?showId=${showId}`, { signal })
+}
+
+// The episodes (number, title, air date, length) of one season of a series in your library.
+export async function getSeasonEpisodes(showId: number, season: number, signal?: AbortSignal): Promise<EpisodeInfo[]> {
+  const { episodes } = await apiFetch<{ seasonNumber: number; episodes: EpisodeInfo[] }>(
+    `/api/series/episodes?showId=${showId}&season=${season}`,
+    { signal },
+  )
+  return episodes
+}
+
+// Like describeApiError, but with messages that make sense for a series page.
+export function describeSeriesError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 401) return 'Your session has expired. Sign out and sign in again on the Profile tab.'
+    if (err.code === 'not_in_library') return 'That series is not in your library.'
+    if (err.code === 'season_not_found') return 'This series has no such season.'
+    if (err.code === 'invalid_show_id') return 'That is not a valid series address.'
+    if (err.status === 502) return 'The show database (TMDB) is not responding right now. Please try again in a moment.'
+  }
+  return describeApiError(err)
 }
 
 // Your numbers for the Stats tab. A year means "series completed with a finish date in that year"; null is all time.

@@ -430,6 +430,27 @@ textarea:disabled {
   color: var(--ok);
 }
 
+/* ---------- delete account ---------- */
+
+.danger-card {
+  border-color: var(--bad);
+}
+
+/* A one-line note in a card (no extra space above and below the text). */
+.notice p {
+  margin: 0;
+}
+
+.btn-danger {
+  background: var(--bad);
+  color: #ffffff;
+}
+
+.btn-danger:focus-visible {
+  outline: 2px solid var(--bad);
+  outline-offset: 2px;
+}
+
 /* ---------- api status ---------- */
 
 .api-status {
@@ -678,4 +699,170 @@ textarea:disabled {
 
 .bar-chart tr:hover .bar {
   filter: brightness(1.15);
+}
+
+/* ---------- series page ---------- */
+
+/* The title of a series in the library is a link to its page, but it should read like a title, not a link. */
+.result-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.result-title a:hover {
+  text-decoration: underline;
+}
+
+.back-link {
+  margin: 0;
+}
+
+.series-head {
+  display: flex;
+  gap: 16px;
+}
+
+.poster-large {
+  width: 100px;
+  height: 150px;
+}
+
+.series-info {
+  min-width: 0;
+}
+
+.series-title {
+  margin: 0;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.series-synopsis {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.series-progress {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+}
+
+.season {
+  border-top: 1px solid var(--border);
+}
+
+.season:first-of-type {
+  border-top: 0;
+}
+
+.season > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.season > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The little arrow that says "this opens": points right when closed, down when open. */
+.season > summary::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 2px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+
+.season[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.season-name {
+  font-weight: 600;
+}
+
+.season-count {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.season-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.season-meter progress {
+  width: 90px;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+.episode-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.episode {
+  display: grid;
+  grid-template-columns: 1.5rem 2.5rem 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.episode:first-child {
+  border-top: 0;
+}
+
+.episode-mark {
+  color: var(--ok);
+  text-align: center;
+}
+
+.episode-number {
+  color: var(--muted);
+  text-align: right;
+}
+
+.episode-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.episode-meta {
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.episode.is-unaired .episode-title {
+  color: var(--muted);
+}
+
+/* On a phone the air date and length drop under the title instead of squeezing it. */
+@media (max-width: 520px) {
+  .episode {
+    grid-template-columns: 1.5rem 2rem 1fr;
+  }
+
+  .episode-meta {
+    grid-column: 3;
+    white-space: normal;
+  }
 }
