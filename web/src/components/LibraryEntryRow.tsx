@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { describeLibraryError, removeFromLibrary, updateEntry } from '../lib/api'
+import { describeLibraryError, markNextEpisode, removeFromLibrary, updateEntry } from '../lib/api'
 import { localToday, statusChangePatch } from '../lib/progress'
 import { describeEntry } from '../lib/series'
 import { WATCH_STATUSES, type EntryPatch, type LibraryEntry } from '../lib/types'
@@ -136,14 +136,16 @@ export default function LibraryEntryRow({ entry, onChanged, onRemoved }: Library
   const lastSave = useRef<Promise<void>>(Promise.resolve())
   const saving = useRef(0)
 
-  function save(patch: EntryPatch) {
+  // `patch` is what is shown while the save runs. What is sent is that patch too, unless `request` says otherwise
+  // (the +1 button asks the server for "the next episode you have not watched", which is not a plain number).
+  function save(patch: EntryPatch, request: () => Promise<LibraryEntry> = () => updateEntry(entry.showId, patch)) {
     saving.current += 1
     setBusy(true)
     setPending((current) => ({ ...current, ...patch }))
     setError(null)
     lastSave.current = lastSave.current.then(async () => {
       try {
-        onChanged(await updateEntry(entry.showId, patch))
+        onChanged(await request())
       } catch (err: unknown) {
         setError(describeLibraryError(err))
       } finally {
@@ -268,7 +270,7 @@ export default function LibraryEntryRow({ entry, onChanged, onRemoved }: Library
             type="button"
             className="btn btn-secondary btn-small"
             disabled={busy}
-            onClick={() => save({ episodesWatched: entry.episodesWatched + 1 })}
+            onClick={() => save({ episodesWatched: entry.episodesWatched + 1 }, async () => (await markNextEpisode(entry.showId)).entry)}
             aria-label={`Add one watched episode of ${entry.title}`}
           >
             +1

@@ -6,7 +6,7 @@ import { plannedRoutes } from './routes/planned'
 import { checkRateLimits } from './rateLimit'
 import { deleteMe, updateMe } from './routes/profile'
 import { search } from './routes/search'
-import { getSeries, getSeriesEpisodes } from './routes/series'
+import { getSeries, getSeriesEpisodes, patchWatched } from './routes/series'
 import { stats } from './routes/stats'
 
 // Route table: "METHOD /path" -> handler.
@@ -26,6 +26,7 @@ const routes = new Map<string, Handler>([
   ['DELETE /api/library', removeFromLibrary],
   ['GET /api/series', getSeries],
   ['GET /api/series/episodes', getSeriesEpisodes],
+  ['PATCH /api/series/watched', patchWatched],
   ['GET /api/stats', stats],
   ...Object.entries(plannedRoutes),
 ])

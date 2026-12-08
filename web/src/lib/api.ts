@@ -1,5 +1,6 @@
 import { API_URL } from './config'
 import { getToken } from './session'
+import { waitForTickSaves } from './watchedSaver'
 import type {
   EntryPatch,
   EpisodeInfo,
@@ -11,6 +12,8 @@ import type {
   Stats,
   StatsKind,
   User,
+  WatchedResponse,
+  WatchOp,
 } from './types'
 
 export class ApiError extends Error {
@@ -156,6 +159,8 @@ export function describeSearchError(err: unknown): string {
 
 // The signed-in user's library for one half of the database.
 export async function getLibrary(kind: ShowKind, signal?: AbortSignal): Promise<LibraryEntry[]> {
+  // Episodes you ticked a moment ago may still be on their way to the server: wait for them, so the list is up to date.
+  await waitForTickSaves()
   const { entries } = await apiFetch<{ entries: LibraryEntry[] }>(`/api/library?kind=${kind}`, { signal })
   return entries
 }
@@ -200,6 +205,29 @@ export async function getSeasonEpisodes(showId: number, season: number, signal?:
   return episodes
 }
 
+// Saves your ticks: each change ticks or unticks some episodes of one season (or a whole season). All of them are
+// applied together, or none at all. Returns your entry and the seasons as the server now has them.
+export function setWatchedEpisodes(showId: number, ops: WatchOp[]): Promise<WatchedResponse> {
+  const changes = ops.map((op) =>
+    op.episodes === 'all'
+      ? { season: op.season, all: true, watched: op.watched }
+      : { season: op.season, episodes: op.episodes, watched: op.watched },
+  )
+  return apiFetch<WatchedResponse>('/api/series/watched', {
+    method: 'PATCH',
+    body: JSON.stringify({ showId, ops: changes }),
+  })
+}
+
+// Marks the first episode you have not watched yet (season 1 and up, in order) as watched. Does nothing when
+// everything is watched.
+export function markNextEpisode(showId: number): Promise<WatchedResponse> {
+  return apiFetch<WatchedResponse>('/api/series/watched', {
+    method: 'PATCH',
+    body: JSON.stringify({ showId, next: true }),
+  })
+}
+
 // Like describeApiError, but with messages that make sense for a series page.
 export function describeSeriesError(err: unknown): string {
   if (err instanceof ApiError) {
@@ -207,13 +235,17 @@ export function describeSeriesError(err: unknown): string {
     if (err.code === 'not_in_library') return 'That series is not in your library.'
     if (err.code === 'season_not_found') return 'This series has no such season.'
     if (err.code === 'invalid_show_id') return 'That is not a valid series address.'
+    if (err.code === 'conflict') return 'Your episodes were changed somewhere else at the same moment.'
+    if (err.code === 'watched_too_large') return 'That is too many separately ticked episodes for one series.'
     if (err.status === 502) return 'The show database (TMDB) is not responding right now. Please try again in a moment.'
   }
   return describeApiError(err)
 }
 
 // Your numbers for the Stats tab. A year means "series completed with a finish date in that year"; null is all time.
-export function getStats(year: number | null, kind: StatsKind, signal?: AbortSignal): Promise<Stats> {
+export async function getStats(year: number | null, kind: StatsKind, signal?: AbortSignal): Promise<Stats> {
+  // The episode totals include what you ticked a moment ago, so wait until it has been saved.
+  await waitForTickSaves()
   const params = new URLSearchParams()
   if (year !== null) params.set('year', String(year))
   if (kind !== 'all') params.set('kind', kind)
@@ -237,6 +269,7 @@ export function describeLibraryError(err: unknown): string {
     if (err.code === 'library_full') return 'Your library is full. Remove some series to add new ones.'
     if (err.code === 'not_in_library') return 'That series is not in your library any more. Reload the page.'
     if (err.code === 'dates_out_of_order') return 'The finish date cannot be before the start date.'
+    if (err.code === 'conflict') return 'That changed somewhere else at the same moment. Reload the page and try again.'
     if (err.code === 'invalid_episodes') return 'Episodes watched must be a whole number, 0 or more.'
     if (err.code?.startsWith('invalid_')) return 'That value is not allowed.'
     if (err.status === 502) return 'The show database (TMDB) is not responding right now. Please try again in a moment.'

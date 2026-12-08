@@ -138,6 +138,21 @@ export interface SeriesData {
   seasons: SeasonInfo[]
 }
 
+// One change to your ticks, as the series page makes it: tick or untick some episodes of one season, or the whole season.
+export interface WatchOp {
+  season: number
+  /** The episode numbers to change, or 'all' for every episode of the season. */
+  episodes: number[] | 'all'
+  /** true = mark as watched, false = mark as not watched. */
+  watched: boolean
+}
+
+// What the Worker answers after a change to your ticks: your entry and the seasons, as GET /api/series shows them.
+export interface WatchedResponse {
+  entry: LibraryEntry
+  seasons: SeasonInfo[]
+}
+
 // One episode of a season, from GET /api/series/episodes.
 export interface EpisodeInfo {
   episodeNumber: number

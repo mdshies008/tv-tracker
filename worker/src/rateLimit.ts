@@ -27,6 +27,7 @@ const ROUTE_RULES = new Map<string, Rule>([
   ['POST /api/library', WRITE],
   ['PATCH /api/library', WRITE],
   ['DELETE /api/library', WRITE],
+  ['PATCH /api/series/watched', WRITE],
   ['GET /api/search', { limiter: 'SEARCH_LIMITER', by: 'session' }],
   // Opening a season asks TMDB for its episodes, just like a search does.
   ['GET /api/series/episodes', { limiter: 'SEARCH_LIMITER', by: 'session' }],

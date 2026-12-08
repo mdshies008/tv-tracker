@@ -810,6 +810,22 @@ textarea:disabled {
   accent-color: var(--accent);
 }
 
+/* "Saving…" next to the episode count while ticks are on their way to the server. */
+.section-head-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.save-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.season-actions {
+  margin: 0 0 4px;
+}
+
 .episode-list {
   list-style: none;
   margin: 0 0 8px;
@@ -818,10 +834,9 @@ textarea:disabled {
 
 .episode {
   display: grid;
-  grid-template-columns: 1.5rem 2.5rem 1fr auto;
-  align-items: baseline;
-  gap: 8px;
-  padding: 6px 0;
+  grid-template-columns: 2.25rem 2rem 1fr auto;
+  align-items: center;
+  gap: 0 8px;
   border-top: 1px solid var(--border);
   font-size: 0.9rem;
 }
@@ -830,9 +845,27 @@ textarea:disabled {
   border-top: 0;
 }
 
-.episode-mark {
-  color: var(--ok);
-  text-align: center;
+/* The tick box sits in a roomy cell, so it is easy to hit with a finger. */
+.episode-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  cursor: pointer;
+}
+
+.episode-check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .episode-check {
+    min-height: 2.75rem;
+  }
 }
 
 .episode-number {
@@ -858,11 +891,13 @@ textarea:disabled {
 /* On a phone the air date and length drop under the title instead of squeezing it. */
 @media (max-width: 520px) {
   .episode {
-    grid-template-columns: 1.5rem 2rem 1fr;
+    grid-template-columns: 2.25rem 2rem 1fr;
   }
 
   .episode-meta {
     grid-column: 3;
+    margin-top: -6px;
+    padding-bottom: 6px;
     white-space: normal;
   }
 }

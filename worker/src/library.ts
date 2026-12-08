@@ -1,4 +1,5 @@
 import type { ShowKind } from './classify'
+import { formatWatched, listSeasons, withFirstEpisodes } from './series'
 import type { AirStatus, ShowDetails } from './tmdb'
 
 // Database helpers for the shared catalogue (`shows`) and each user's library (`library_entries`).
@@ -200,10 +201,10 @@ export type UpdateResult = 'updated' | 'not_found' | 'dates_out_of_order'
 /** Changes the fields in `patch` on the user's own entry. Everything else stays as it was. */
 export async function updateEntry(env: Env, userId: string, showId: number, patch: EntryPatch): Promise<UpdateResult> {
   const current = await env.DB.prepare(
-    'SELECT started_at, finished_at FROM library_entries WHERE user_id = ? AND show_id = ?',
+    'SELECT started_at, finished_at, watched FROM library_entries WHERE user_id = ? AND show_id = ?',
   )
     .bind(userId, showId)
-    .first<{ started_at: string | null; finished_at: string | null }>()
+    .first<{ started_at: string | null; finished_at: string | null; watched: string | null }>()
   if (!current) return 'not_found'
 
   // A series can't be finished before it was started. ('YYYY-MM-DD' sorts correctly as plain text.)
@@ -221,6 +222,14 @@ export async function updateEntry(env: Env, userId: string, showId: number, patc
   if (patch.episodesWatched !== undefined) {
     sets.push('episodes_watched = ?')
     values.push(patch.episodesWatched)
+    // A number typed here means "the first N episodes, in order". When the seasons are known, the ticked episodes
+    // follow it, so the count and the episode list on the series page can never disagree.
+    // (A series whose page was never opened has no seasons yet and keeps just the count.)
+    const seasons = await listSeasons(env, showId)
+    if (seasons.length > 0) {
+      sets.push('watched = ?')
+      values.push(formatWatched(withFirstEpisodes(seasons, current.watched, patch.episodesWatched)))
+    }
   }
   if (patch.score !== undefined) {
     sets.push('score = ?')

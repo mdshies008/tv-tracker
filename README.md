@@ -27,9 +27,22 @@ Watch statuses: Watching, Completed, On hold, Dropped, Plan to watch.
 
 **Series page** (`/#/series/<id>`, opened by clicking a title in your library): the poster, synopsis and your
 progress, then the series' seasons. Each season opens into its episodes (title, air date, length) and shows how many
-you have watched. TMDB's "Specials" (season 0) are listed separately and are not part of your episode count or your
-stats. For now the page only shows your progress (your episode count read as "the first N episodes, in order");
-ticking individual episodes is the next step.
+you have watched. Every episode has a tick box, and each opened season has a "Mark season watched / unwatched"
+button (it leaves out episodes that have not aired yet). Ticks show at once and are saved together about a second
+later ("Saving…" is shown meanwhile), so tapping through a season is one request, not one per tap. TMDB's "Specials"
+(season 0) can be ticked too, but are listed separately and are not part of your episode count or your stats.
+
+How ticks and the episode count fit together:
+
+- Your episode count is the number of ticked episodes in seasons 1 and up. The library's number and the Stats
+  tab use it, so they always agree with the series page.
+- The **+1** button in the library ticks the next episode you have not watched (season 1 and up, in order). It never
+  undoes ticks you made further on, and it does nothing once everything is watched.
+- A **number you type** in the library means "the first N episodes, in order": it replaces your ticks with exactly
+  those (specials stay as they were).
+- Ticking does not change a series' status. Set Completed (which also fills in the episode total) yourself.
+- A series you added before this existed keeps its old count, which the page reads as "the first N episodes";
+  the first tick turns it into real ticks.
 
 Privacy and terms pages live in `web/public/` (`privacy.html`, `terms.html`) and are linked from the footer.
 
@@ -164,6 +177,7 @@ All routes are under the Worker's address. "Signed in" means an `Authorization: 
 | `DELETE /api/library` | yes | Remove an entry. |
 | `GET /api/series?showId=` | yes | The page of one series in your library: entry, synopsis, seasons with the episodes watched in each. The first visit (and, while a series is airing, once a day) fetches the seasons from TMDB. |
 | `GET /api/series/episodes?showId=&season=` | yes | The episodes of one season (number, title, air date, length), straight from TMDB. |
+| `PATCH /api/series/watched` | yes | Tick or untick episodes. Body `{ "showId": 7, "ops": [ { "season": 1, "episodes": [3, 4], "watched": true }, { "season": 2, "all": true, "watched": false } ] }` (1 to 200 changes, all applied or none), or `{ "showId": 7, "next": true }` to tick the next unwatched episode. Answers with your entry and the seasons. |
 | `GET /api/stats?year=&kind=all\|anime\|tv` | yes | The numbers for the Stats tab. |
 | `POST /api/import` | n/a | Planned. Answers `501 not_implemented`. |
 
@@ -184,7 +198,7 @@ To stop one person or one runaway script from using up the free daily allowance,
 | --- | --- | --- |
 | Any request (except CORS preflight) | 240 | visitor address |
 | Sign-in (`POST /api/auth/google`) | 10 | visitor address |
-| Changing data (profile, library, delete account) | 30 | session |
+| Changing data (profile, library, ticking episodes, delete account) | 30 | session |
 | Search, and opening a season's episodes (each one calls TMDB) | 20 (shared) | session |
 
 A blocked request gets `429 rate_limited` with a `Retry-After: 60` header, and the site shows a "please wait
@@ -222,14 +236,16 @@ tv-tracker/
 │       ├── components/       Layout (header, tabs, footer), LibraryView, LibraryEntryRow,
 │       │                     DeleteAccount, GoogleSignInButton, BarChart, ...
 │       ├── pages/            one file per tab (Profile, SearchImport, Anime, TvShows, Stats), SeriesPage, NotFound
-│       └── lib/              api.ts (talks to the Worker), session.ts (token storage), types.ts, ...
+│       └── lib/              api.ts (talks to the Worker), session.ts (token storage), types.ts,
+│                             watchedSaver.ts (collects ticks and saves them together), ...
 └── worker/                   the backend (Cloudflare Worker + D1)
     ├── wrangler.jsonc        Worker config: D1 binding, vars, required secret, speed limits
     ├── .dev.vars.example     template for the local secrets file (.dev.vars is git-ignored)
     ├── migrations/
     │   ├── 0001_init.sql     users, shows, show_external_ids, library_entries
     │   ├── 0002_sessions.sql sessions
-    │   └── 0003_seasons.sql  show_seasons, shows.seasons_synced_at
+    │   ├── 0003_seasons.sql  show_seasons, shows.seasons_synced_at
+    │   └── 0004_watched_episodes.sql  library_entries.watched (your ticks)
     └── src/
         ├── index.ts          router (one Map keyed "METHOD /path"), CORS, rate limits, error handling
         ├── http.ts           json() and CORS helpers
@@ -238,7 +254,7 @@ tv-tracker/
         ├── library.ts        the shared catalogue and each user's library
         ├── profile.ts        username/bio rules, delete account
         ├── stats.ts          the Stats numbers
-        ├── series.ts         the season list of a series (fetched from TMDB, kept in D1)
+        ├── series.ts         the season list of a series (fetched from TMDB, kept in D1) and your ticks
         ├── rateLimit.ts      speed limits
         ├── auth/             Google token check, sessions, user lookup
         └── routes/           one file per group of routes
@@ -255,13 +271,19 @@ Database changes: once a migration has been applied to the live database, add a 
 - **No framework in the Worker.** A small route table in `src/index.ts` is enough.
 - **Two separate installs** (`web/` and `worker/` each have their own `node_modules`), no npm workspaces.
 - **Google sign-in only, open to everyone.** There are no passwords to store.
-- **Progress is one episode count per series** (specials not included), and the series page splits it into
-  seasons. Ticking single episodes will be stored compactly (one text field per library entry, like `1-12,14`),
-  not as one database row per episode, so marking a 1,000-episode series costs one write on the free D1 quota.
+- **Ticked episodes are one short text per library entry**, as ranges per season (`1:1-12,14;2:1-3;0:2`, season 0
+  being the specials), not one database row per episode. Marking a 1,000-episode series costs one write on the free
+  D1 quota. The episode count stays a plain number next to it (ticked episodes of seasons 1 and up), so the library
+  list and the Stats stay simple sums. Saves check that nothing changed in between (so two devices ticking at once
+  both keep their ticks); after 5 clashes the Worker answers `409 conflict`.
+- **Ticks are batched in the browser** (about a second after the last tap), because the Worker allows only 30 changes
+  per minute per session. The library and Stats pages wait for ticks that are still on their way, so they never
+  show numbers from before your last tap.
 
 ## Ideas for later
 
-- Tick individual episodes on the series page (step 2 of the season work).
+- Offer to set the status when ticking changes the picture (first tick -> Watching, last episode -> Completed).
+  Ticking never changes the status today.
 - Import from MyAnimeList. The Import card on Search & Import lists MyAnimeList and AniList as placeholders and
   `POST /api/import` is a stub; check each site's terms for API use before wiring one up.
 - Refresh the rest of a series' details (title, poster, synopsis) from TMDB. Today only the season list, episode

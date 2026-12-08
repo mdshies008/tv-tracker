@@ -1,10 +1,19 @@
-import { useEffect, useState, type SyntheticEvent } from 'react'
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import SignInNotice from '../components/SignInNotice'
-import { describeSeriesError, getSeasonEpisodes, getSeries } from '../lib/api'
+import { describeSeriesError, getSeasonEpisodes, getSeries, setWatchedEpisodes } from '../lib/api'
 import { localToday } from '../lib/progress'
-import { describeEntry, episodeCountText, formatDate, seasonTitle, splitSeasons } from '../lib/series'
+import {
+  applyWatchOp,
+  describeEntry,
+  episodeCountText,
+  formatDate,
+  isUnaired,
+  regularWatchedCount,
+  seasonTitle,
+  splitSeasons,
+} from '../lib/series'
 import {
   KIND_INFO,
   WATCH_STATUSES,
@@ -12,7 +21,9 @@ import {
   type LibraryEntry,
   type SeasonInfo,
   type SeriesData,
+  type WatchOp,
 } from '../lib/types'
+import { WatchedSaver } from '../lib/watchedSaver'
 
 type SeriesLoad =
   | { status: 'loading' }
@@ -24,9 +35,18 @@ type EpisodesLoad =
   | { status: 'error'; message: string }
   | { status: 'ready'; episodes: EpisodeInfo[] }
 
+interface SeasonProps {
+  showId: number
+  season: SeasonInfo
+  today: string
+  /** Called for every tick; the page shows it at once and saves it a moment later. */
+  onChange: (op: WatchOp) => void
+}
+
 // One season: a closed box with the numbers on its title line. The first time it is opened, the episode titles
 // and air dates are fetched. The numbered list shows straight away, so a slow or failed fetch costs only the titles.
-function Season({ showId, season, today }: { showId: number; season: SeasonInfo; today: string }) {
+// Each episode has a tick box, and the box has a button that ticks (or unticks) the whole season.
+function Season({ showId, season, today, onChange }: SeasonProps) {
   const [opened, setOpened] = useState(false)
   const [load, setLoad] = useState<EpisodesLoad>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -53,12 +73,22 @@ function Season({ showId, season, today }: { showId: number; season: SeasonInfo;
     setAttempt((n) => n + 1)
   }
 
-  const isSpecials = season.seasonNumber === 0
   const title = seasonTitle(season)
   const year = season.airDate ? season.airDate.slice(0, 4) : null
   const watched = new Set(season.watched)
   const details = load.status === 'ready' ? new Map(load.episodes.map((episode) => [episode.episodeNumber, episode])) : null
   const numbers = Array.from({ length: season.episodeCount }, (_, index) => index + 1)
+
+  // "Mark season watched" ticks the episodes that have aired. Which ones have is only known once the titles are
+  // loaded (if they cannot be loaded, every episode counts).
+  const target = details ? numbers.filter((number) => !isUnaired(details.get(number)?.airDate, today)) : numbers
+  const allDone = target.length > 0 && target.every((number) => watched.has(number))
+
+  function markSeason() {
+    if (allDone) onChange({ season: season.seasonNumber, episodes: 'all', watched: false })
+    else if (target.length === numbers.length) onChange({ season: season.seasonNumber, episodes: 'all', watched: true })
+    else onChange({ season: season.seasonNumber, episodes: target, watched: true })
+  }
 
   return (
     <details className="season" onToggle={onToggle}>
@@ -68,14 +98,12 @@ function Season({ showId, season, today }: { showId: number; season: SeasonInfo;
           {episodeCountText(season.episodeCount)}
           {year ? ` · ${year}` : ''}
         </span>
-        {!isSpecials && (
-          <span className="season-meter">
-            <progress value={season.watched.length} max={season.episodeCount} aria-label={`Watched in ${title}`} />
-            <span>
-              {season.watched.length} / {season.episodeCount}
-            </span>
+        <span className="season-meter">
+          <progress value={season.watched.length} max={season.episodeCount} aria-label={`Watched in ${title}`} />
+          <span>
+            {season.watched.length} / {season.episodeCount}
           </span>
-        )}
+        </span>
       </summary>
 
       {load.status === 'loading' && <p className="hint">Loading episode titles…</p>}
@@ -88,27 +116,38 @@ function Season({ showId, season, today }: { showId: number; season: SeasonInfo;
         </p>
       )}
 
+      <div className="season-actions">
+        <button
+          type="button"
+          className="btn btn-secondary btn-small"
+          disabled={load.status === 'loading' || target.length === 0}
+          onClick={markSeason}
+        >
+          {allDone ? 'Mark season unwatched' : 'Mark season watched'}
+        </button>
+      </div>
+
       <ol className="episode-list">
         {numbers.map((number) => {
           const info = details?.get(number)
           const airDate = formatDate(info?.airDate ?? null)
-          const unaired = info?.airDate != null && info.airDate > today
+          const unaired = isUnaired(info?.airDate, today)
           const meta = [
             airDate ? (unaired ? `Airs ${airDate}` : airDate) : null,
             info?.runtimeMin ? `${info.runtimeMin} min` : null,
           ]
             .filter(Boolean)
             .join(' · ')
-          const isWatched = watched.has(number)
           return (
             <li key={number} className={unaired ? 'episode is-unaired' : 'episode'}>
-              <span className="episode-mark">
-                {isWatched ? (
-                  <span role="img" aria-label="Watched">
-                    ✓
-                  </span>
-                ) : null}
-              </span>
+              <label className="episode-check">
+                <input
+                  type="checkbox"
+                  checked={watched.has(number)}
+                  onChange={(event) => onChange({ season: season.seasonNumber, episodes: [number], watched: event.target.checked })}
+                  aria-label={`Mark episode ${number} of ${title} as watched`}
+                />
+              </label>
               <span className="episode-number">{number}</span>
               <span className="episode-title">{info ? (info.name ?? `Episode ${number}`) : ''}</span>
               {meta && <span className="episode-meta">{meta}</span>}
@@ -136,6 +175,10 @@ function describeProgress(entry: LibraryEntry): string {
 function Series({ showId }: { showId: number }) {
   const [load, setLoad] = useState<SeriesLoad>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  // True while ticks are waiting to be saved or on their way.
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const saver = useRef<WatchedSaver | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -149,9 +192,71 @@ function Series({ showId }: { showId: number }) {
     return () => controller.abort()
   }, [showId, attempt])
 
+  // Ticks are shown at once and saved together a moment later (see lib/watchedSaver.ts).
+  useEffect(() => {
+    const controller = new AbortController()
+    const active: WatchedSaver = new WatchedSaver({
+      send: (ops) => setWatchedEpisodes(showId, ops),
+      onBusy: setSaving,
+      // Everything is saved: show the series exactly as the server has it now.
+      onSaved: (response) => {
+        setLoad((current) =>
+          current.status === 'ready' ? { status: 'ready', data: { ...current.data, entry: response.entry, seasons: response.seasons } } : current,
+        )
+      },
+      // A save failed: say so, and go back to what the server really has.
+      onFailed: (err) => {
+        setSaveError(`${describeSeriesError(err)} Your last changes may not have been saved.`)
+        getSeries(showId, controller.signal).then(
+          (data) => {
+            // Only when nothing newer is on its way (otherwise that save brings the truth itself).
+            if (!controller.signal.aborted && active.idle) setLoad({ status: 'ready', data })
+          },
+          () => {
+            // The server cannot be reached at all: the message above says that the changes may be lost.
+          },
+        )
+      },
+    })
+    saver.current = active
+
+    // Leaving the page (or the tab going into the background) saves what is waiting without further delay.
+    function saveNow() {
+      if (document.visibilityState === 'hidden') active.flush()
+    }
+    function saveOnLeave() {
+      active.flush()
+    }
+    document.addEventListener('visibilitychange', saveNow)
+    window.addEventListener('pagehide', saveOnLeave)
+
+    return () => {
+      document.removeEventListener('visibilitychange', saveNow)
+      window.removeEventListener('pagehide', saveOnLeave)
+      active.flush()
+      active.detach()
+      controller.abort()
+      saver.current = null
+    }
+  }, [showId])
+
   function retry() {
     setLoad({ status: 'loading' })
     setAttempt((n) => n + 1)
+  }
+
+  // One tick: shown at once, saved with the next batch.
+  function change(op: WatchOp) {
+    setSaveError(null)
+    setLoad((current) => {
+      if (current.status !== 'ready') return current
+      const seasons = applyWatchOp(current.data.seasons, op)
+      return {
+        status: 'ready',
+        data: { ...current.data, seasons, entry: { ...current.data.entry, episodesWatched: regularWatchedCount(seasons) } },
+      }
+    })
+    saver.current?.add(op)
   }
 
   if (load.status === 'loading') {
@@ -184,7 +289,7 @@ function Series({ showId }: { showId: number }) {
   const kindInfo = KIND_INFO[entry.kind]
   const { regular, specials } = splitSeasons(seasons)
   const regularTotal = regular.reduce((sum, season) => sum + season.episodeCount, 0)
-  const regularWatched = regular.reduce((sum, season) => sum + season.watched.length, 0)
+  const regularWatched = regularWatchedCount(regular)
   const today = localToday()
   const meta = describeEntry(entry)
 
@@ -220,16 +325,31 @@ function Series({ showId }: { showId: number }) {
       <section className="card">
         <div className="section-head">
           <h2>Seasons</h2>
-          {regular.length > 0 && (
-            <span className="muted">
-              {regularWatched} / {regularTotal} episodes
+          <span className="section-head-side">
+            <span className="save-note" role="status">
+              {saving ? 'Saving…' : ''}
             </span>
-          )}
+            {regular.length > 0 && (
+              <span className="muted">
+                {regularWatched} / {regularTotal} episodes
+              </span>
+            )}
+          </span>
         </div>
+        {saveError && (
+          <p className="error-text" role="alert">
+            {saveError}
+          </p>
+        )}
         {regular.length === 0 ? (
           <p className="muted">TMDB has no season information for this series yet.</p>
         ) : (
-          regular.map((season) => <Season key={season.seasonNumber} showId={showId} season={season} today={today} />)
+          <>
+            <p className="hint">Open a season and tick the episodes you have watched.</p>
+            {regular.map((season) => (
+              <Season key={season.seasonNumber} showId={showId} season={season} today={today} onChange={change} />
+            ))}
+          </>
         )}
       </section>
 
@@ -237,9 +357,11 @@ function Series({ showId }: { showId: number }) {
         <section className="card">
           <div className="section-head">
             <h2>Specials</h2>
+            <span className="save-note">{saving ? 'Saving…' : ''}</span>
           </div>
-          <p className="hint">Specials are not part of your episode count or your stats.</p>
-          <Season showId={showId} season={specials} today={today} />
+          {saveError && <p className="error-text">{saveError}</p>}
+          <p className="hint">Specials are not part of your episode count or your stats, but you can still tick the ones you have seen.</p>
+          <Season showId={showId} season={specials} today={today} onChange={change} />
         </section>
       )}
     </>
