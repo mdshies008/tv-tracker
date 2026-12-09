@@ -5,6 +5,7 @@ import { addToLibrary, libraryCounts, listLibrary, removeFromLibrary, updateLibr
 import { plannedRoutes } from './routes/planned'
 import { checkRateLimits } from './rateLimit'
 import { deleteMe, updateMe } from './routes/profile'
+import { getProfile, getProfileLibrary } from './routes/profiles'
 import { search } from './routes/search'
 import { getSeries, getSeriesEpisodes, patchWatched } from './routes/series'
 import { stats } from './routes/stats'
@@ -18,6 +19,8 @@ const routes = new Map<string, Handler>([
   ['GET /api/me', me],
   ['PATCH /api/me', updateMe],
   ['DELETE /api/me', deleteMe],
+  ['GET /api/users', getProfile],
+  ['GET /api/users/library', getProfileLibrary],
   ['GET /api/search', search],
   ['GET /api/library', listLibrary],
   ['GET /api/library/counts', libraryCounts],

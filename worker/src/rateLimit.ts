@@ -14,9 +14,17 @@ interface Rule {
   // "ip": one bucket per visitor address. "session": one bucket per sign-in session
   // (falls back to the address when the request has no token).
   by: 'ip' | 'session'
+  // Routes that name the same bucket share one count; a route with its own bucket never uses up another's.
+  // (A limiter allows its number per key, so two buckets on one limiter are two separate allowances.)
+  bucket?: string
 }
 
 const WRITE: Rule = { limiter: 'WRITE_LIMITER', by: 'session' }
+
+// Looking at other people's profiles reads a whole library from the database, and the name box lets a signed-in
+// person try usernames one after another. Its own count (the same allowance as searching), so browsing profiles
+// never uses up your searches and the other way round.
+const PROFILES: Rule = { limiter: 'SEARCH_LIMITER', by: 'session', bucket: 'profiles' }
 
 // Extra limits for particular routes, on top of the general one that covers every request.
 // Routes that only read (list, counts, stats, who am I) have no extra limit.
@@ -28,6 +36,8 @@ const ROUTE_RULES = new Map<string, Rule>([
   ['PATCH /api/library', WRITE],
   ['DELETE /api/library', WRITE],
   ['PATCH /api/series/watched', WRITE],
+  ['GET /api/users', PROFILES],
+  ['GET /api/users/library', PROFILES],
   ['GET /api/search', { limiter: 'SEARCH_LIMITER', by: 'session' }],
   // Opening a season asks TMDB for its episodes, just like a search does.
   ['GET /api/series/episodes', { limiter: 'SEARCH_LIMITER', by: 'session' }],
@@ -72,6 +82,6 @@ export async function checkRateLimits(request: Request, env: Env, routeKey: stri
   if (!rule) return null
 
   const session = rule.by === 'session' ? await sessionKey(request) : null
-  const key = session ? `session:${session}` : `ip:${ip}`
+  const key = `${rule.bucket ? `${rule.bucket}:` : ''}${session ? `session:${session}` : `ip:${ip}`}`
   return (await isAllowed(env, rule.limiter, key)) ? null : tooManyRequests()
 }

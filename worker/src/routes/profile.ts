@@ -38,8 +38,9 @@ async function readJsonObject(request: Request): Promise<Record<string, unknown>
 }
 
 // PATCH /api/me    header: Authorization: Bearer <token>
-//                  body: { "username": "shies", "bio": "I watch too much anime." }
-// Send either field or both. Fields you leave out stay as they are. Only your own profile can be changed.
+//                  body: { "username": "shies", "bio": "I watch too much anime.", "profilePublic": true }
+// Send any of the fields. Fields you leave out stay as they are. Only your own profile can be changed.
+// profilePublic: true = other signed-in people can see your profile and lists, false = only you.
 // Answers { user } with the saved profile.
 export async function updateMe(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(request, env)
@@ -50,9 +51,10 @@ export async function updateMe(request: Request, env: Env): Promise<Response> {
 
   const wantsUsername = Object.hasOwn(fields, 'username')
   const wantsBio = Object.hasOwn(fields, 'bio')
-  if (!wantsUsername && !wantsBio) return badRequest('nothing_to_update', 'There is nothing to change.')
+  const wantsVisibility = Object.hasOwn(fields, 'profilePublic')
+  if (!wantsUsername && !wantsBio && !wantsVisibility) return badRequest('nothing_to_update', 'There is nothing to change.')
 
-  // Only these two fields are ever read from the body. Anything else the browser sends (id, displayName, ...) is ignored.
+  // Only these three fields are ever read from the body. Anything else the browser sends (id, displayName, ...) is ignored.
   const patch: ProfilePatch = {}
 
   if (wantsUsername) {
@@ -73,6 +75,13 @@ export async function updateMe(request: Request, env: Env): Promise<Response> {
     const problem = bioProblem(bio)
     if (problem) return badRequest('invalid_bio', problem)
     if (bio !== user.bio) patch.bio = bio
+  }
+
+  if (wantsVisibility) {
+    if (typeof fields.profilePublic !== 'boolean') {
+      return badRequest('invalid_profile_public', 'profilePublic must be true or false.')
+    }
+    if (fields.profilePublic !== user.profilePublic) patch.profilePublic = fields.profilePublic
   }
 
   if (Object.keys(patch).length > 0) {

@@ -42,12 +42,14 @@ export function bioProblem(bio: string): string | null {
 export interface ProfilePatch {
   username?: string
   bio?: string
+  /** true = other signed-in people can see the profile and its lists; false = only you. */
+  profilePublic?: boolean
 }
 
 // Saves the changes to one user's own row. Returns 'username_taken' if somebody else already has that username.
 export async function updateProfile(env: Env, userId: string, patch: ProfilePatch): Promise<'ok' | 'username_taken'> {
   const sets: string[] = []
-  const binds: string[] = []
+  const binds: Array<string | number> = []
   if (patch.username !== undefined) {
     sets.push('username = ?')
     binds.push(patch.username)
@@ -55,6 +57,10 @@ export async function updateProfile(env: Env, userId: string, patch: ProfilePatc
   if (patch.bio !== undefined) {
     sets.push('bio = ?')
     binds.push(patch.bio)
+  }
+  if (patch.profilePublic !== undefined) {
+    sets.push('profile_public = ?')
+    binds.push(patch.profilePublic ? 1 : 0)
   }
   if (sets.length === 0) return 'ok'
 

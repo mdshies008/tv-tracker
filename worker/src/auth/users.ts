@@ -8,6 +8,8 @@ export interface User {
   avatarUrl: string | null
   bio: string
   createdAt: string
+  /** Whether other signed-in people can see this profile and its library lists. */
+  profilePublic: boolean
 }
 
 export interface UserRow {
@@ -17,10 +19,11 @@ export interface UserRow {
   avatar_url: string | null
   bio: string
   created_at: string
+  profile_public: number
 }
 
 // Use with the table aliased as `u`.
-export const USER_COLUMNS = 'u.id, u.username, u.display_name, u.avatar_url, u.bio, u.created_at'
+export const USER_COLUMNS = 'u.id, u.username, u.display_name, u.avatar_url, u.bio, u.created_at, u.profile_public'
 
 export function toUser(row: UserRow): User {
   return {
@@ -29,22 +32,19 @@ export function toUser(row: UserRow): User {
     displayName: row.display_name,
     avatarUrl: row.avatar_url,
     bio: row.bio,
+    profilePublic: row.profile_public === 1,
     // SQLite stores 'YYYY-MM-DD HH:MM:SS' in UTC; turn it into a proper ISO timestamp.
     createdAt: `${row.created_at.replace(' ', 'T')}Z`,
   }
 }
 
 export async function getUserById(env: Env, id: string): Promise<User | null> {
-  const row = await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users u WHERE u.id = ?`)
-    .bind(id)
-    .first<UserRow>()
+  const row = await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users u WHERE u.id = ?`).bind(id).first<UserRow>()
   return row ? toUser(row) : null
 }
 
 async function findUserIdByGoogleSub(env: Env, sub: string): Promise<string | null> {
-  const row = await env.DB.prepare('SELECT id FROM users WHERE google_sub = ?')
-    .bind(sub)
-    .first<{ id: string }>()
+  const row = await env.DB.prepare('SELECT id FROM users WHERE google_sub = ?').bind(sub).first<{ id: string }>()
   return row ? row.id : null
 }
 
